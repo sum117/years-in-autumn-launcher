@@ -51,4 +51,55 @@ strict.equal(partial.status,'Partial join');
 strict.equal(partial.total,null);
 strict.doesNotMatch(partial.report,/Indexing server mods/);
 strict.doesNotMatch(JSON.stringify([failed,joined,partial]),/private|script>|31-12-26|01-01-27/);
+// The ordinary Steam client records fewer steps than the launcher.
+const stock=[
+  'Loading Mods','Loading Translations','Loading UI texture pack','Loading Scripts',
+  'Loading Clothing','Loading Lua','Loading models and animations',
+  'STATE: exit zombie.gameStates.TISLogoState','STATE: exit zombie.gameStates.TermsOfServiceState',
+  'ConnectToServerState: Start',
+  'ConnectToServerState: onItemQueryCompleted handle=private-handle',
+  'ConnectToServerState: WorkshopConfirm GetItemState()=private-item',
+  'ConnectToServerState: item state CheckItemState -> DownloadPending ID=private-item',
+  'ConnectToServerState: item state DownloadPending -> Ready ID=private-item',
+  'LOG  : Mod f:0> loading private-first','LOG  : Mod f:0> loading private-last',
+  'texturepack: loading private-pack',
+  'ERROR: General f:0> AdvancedAnimator$1.visitFileFailed> Exception thrown',
+  'ERROR: General f:0> AdvancedAnimator$2.visitFileFailed> Exception thrown',
+  'WARN : Lua f:0> private-warning',
+  '[PersistentSurvivalCommunity] (OnResetLua:ConnectedToServer)',
+  'STATE: exit zombie.gameStates.LoadingQueueState',
+  'IsoMetaGrid.Create: begin scanning directories',
+  'IsoMetaGrid.Create: finished scanning directories in 1 seconds',
+  'IsoMetaGrid.Create: begin loading','triggerEvent OnInitWorld','client: DoLuaChecksum start',
+  'client: DoLuaChecksum end','LoadTileDefinitions end','IsoMetaGrid.Create: finished loading in 5 seconds',
+  'triggerEvent OnLoadedMapZones','WorldStreamer.isBusy() loop start','WorldStreamer.isBusy() loop end',
+  'Player data received from the server','triggerEvent OnGameTimeLoaded',
+  'GlobalObjects.initSystems() start','GlobalObjects.initSystems() end',
+  'bWaitForAssetLoadingToFinish2 start','bWaitForAssetLoadingToFinish2 end',
+  'game loading took 18 seconds','STATE: exit zombie.gameStates.GameLoadingState'
+].map((s,i)=>'[08-03-26 15:22:'+String(i).padStart(2,'0')+'.000] '+
+  (/^(?:LOG|WARN|ERROR)/.test(s)?s:'LOG  : General f:0> '+s)+'.').join('\r\n');
+const [basic]=analyze(stock);
+strict.equal(basic.total,31000);
+strict.equal(basic.rows.length,new Set(basic.rows.map(([name])=>name)).size);
+strict.ok(basic.rows.length>basic.summary && basic.summary>0);
+strict.match(basic.report,/^Years in Autumn \| Join report 2/);
+strict.match(basic.report,/Workshop download requests seen = 1/);
+strict.match(basic.report,/Workshop ready notices = 1/);
+strict.match(basic.report,/Animation file warnings = 2/);
+strict.match(basic.report,/Longest mod gap follows entry = 1/);
+strict.match(basic.report,/Longest time between mod entries = 1000/);
+strict.match(basic.report,/Startup mods to translations = 1000/);
+strict.match(basic.report,/Translations and fonts to UI textures = 1000/);
+strict.match(basic.report,/Connection to Workshop reply = 1000/);
+strict.match(basic.report,/Last texture pack to first Lua message = 3000/);
+strict.match(basic.report,/First Lua message to scripts ready = 1000/);
+strict.match(basic.report,/Map data loading = 5000/);
+strict.match(basic.report,/Map zones ready to streaming = 1000/);
+strict.match(basic.report,/Streaming done to player data = 1000/);
+strict.match(basic.report,/Streaming done to world events = 2000/);
+strict.match(basic.report,/Connection to game loaded = 30000/);
+strict.match(basic.report,/Game loaded to screen exit = 1000/);
+strict.doesNotMatch(JSON.stringify(basic),/private|08-03-26|15:22|Startup mod scan/);
+strict.equal(analyze(stock.split('game loading took')[0])[0].total,null);
 console.log('Join report tests passed');

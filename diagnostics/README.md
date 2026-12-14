@@ -12,7 +12,12 @@ Try the first step with an existing log. You can use these tools with the regula
 
 On Linux, the default folders are ~/Zomboid/Logs and ~/.local/share/YearsInAutumn/player/Logs. Use your actual game cache folder if you moved it.
 
-The report contains fixed labels, counts and time intervals. Some intervals overlap. A missing interval means the log does not have both markers. The timer stops when the loading screen closes. Let us know if the world stayed frozen after that. Loading Lua can include other work such as scanning mods and reading item definitions. The launcher records extra steps in its own join-times.txt.
+In Join report 2, open **Show detailed timings** to see extra steps. Saving the report includes all steps. The report contains fixed labels, counts and time intervals. Some intervals overlap. A missing interval means the log does not have both markers. The timer stops when the loading screen closes. Let us know if the world stayed frozen after that. Loading Lua can include other work such as scanning mods and reading item definitions. The launcher records extra steps in its own join-times.txt.
+
+* Startup mods through translations includes language files and fonts. Earlier reports called this entire interval Startup mod scan.
+* The last texture pack and first Lua message are clues to where a wait occurred. A message does not tell us when an operation began. The gap after a mod entry can include disk access, file processing and other work.
+* Game loaded to screen exit can include time waiting for Click to Start. Workshop checks and downloads are counted separately when the game logs those messages.
+* Animation file warnings can include optional mod folders that do not exist. A high count alone does not mean the game is broken.
 
 ## 2. Optional Windows recording on a future join
 

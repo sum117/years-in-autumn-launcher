@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Years in Autumn · Join report</title>
+<title>Years in Autumn · Join report 2</title>
 <style>
 :root { color-scheme:dark; --text:#f2efdf; --gold:#efb454; --muted:#bfbea9; --divider:#404436; --panel:#20241c }
 * { box-sizing:border-box }
@@ -44,6 +44,7 @@ code { display:block; font:13px/1.5 ui-monospace,monospace; padding:7px 10px; co
 <body><main>
 <header><svg aria-hidden="true" viewBox="0 0 40 44" fill="currentColor"><path d="M20 1 25 12 30 9 29 20 38 15 36 22 40 24 29 32 31 36 21 34 22 43 18 43 19 34 9 36 11 32 0 24 4 22 2 15 11 20 10 9 15 12Z"/></svg>Years in Autumn</header>
 <h1>Where did the wait go?</h1>
+<small>Join report 2 · Steam and YIA launcher</small>
 <p>Open a Project Zomboid debug log from a slow join. This page works offline. Your log stays on this computer.</p>
 <label id="zone"><input type="file" id="file" accept=".txt,text/plain" aria-label="Choose a timestamped Project Zomboid debug log">
 <b>Choose a debug log</b><span>Or drop one file ending in _DebugLog.txt here</span></label>
@@ -59,8 +60,10 @@ Linux folders<code>~/Zomboid/Logs<br>~/.local/share/YearsInAutumn/player/Logs</c
 <div class="bar"><div id="total"></div><select id="attempt" aria-label="Choose a connection attempt"></select></div>
 <p id="state"></p>
 <div id="chart"></div>
-<small>Each row uses two events recorded by the game. Some rows overlap. The loading screen can close before the world responds.</small>
+<details id="more"><summary>Show detailed timings</summary><div id="detail"></div></details>
+<small>Each row measures the time between two log entries. Times overlap, so don't add the rows together. A long gap between messages may also include waiting for player input.</small>
 <h2>Share just the timings</h2>
+<p>The first Lua message is a timing clue. Lua can be running before the first message. The end of loading may include waiting at Click to Start.</p>
 <p>Check the text below before sending it to the team. Keep the original log private. Include whether the game and Workshop are on an SSD or a hard drive if you know.</p>
 <textarea id="plain" readonly spellcheck="false" aria-label="Timing report to share"></textarea>
 <div class="actions"><button id="save" class="primary">Save report</button><button id="copy">Copy text</button></div>
@@ -72,7 +75,7 @@ Linux folders<code>~/Zomboid/Logs<br>~/.local/share/YearsInAutumn/player/Logs</c
 
 // Only known labels, relative durations and counts leave the parser.
 function analyze(text) {
-  const boot = {};
+  const boot = {local:0};
   const attempts = [];
   let attempt;
   const event = new Map([
@@ -82,14 +85,19 @@ function analyze(text) {
     ['STATE: exit zombie.gameStates.LoadingQueueState','world'],
     ['STATE: exit zombie.gameStates.GameLoadingState','exit'],
     ['IsoMetaGrid.Create: begin scanning directories','map'],
+    ['IsoMetaGrid.Create: begin loading','grid'],
+    ['triggerEvent OnInitWorld','initWorld'],
+    ['triggerEvent OnLoadedMapZones','zones'],
     ['client: DoLuaChecksum start','verify'],
     ['client: DoLuaChecksum end','verified'],
     ['LoadTileDefinitions start','tiles'],
     ['LoadTileDefinitions end','tilesDone'],
     ['WorldStreamer.isBusy() loop start','stream'],
     ['WorldStreamer.isBusy() loop end','streamed'],
+    ['Player data received from the server','player'],
     ['triggerEvent OnGameTimeLoaded','events'],
     ['GlobalObjects.initSystems() start','objects'],
+    ['GlobalObjects.initSystems() end','objectsDone'],
     ['bWaitForAssetLoadingToFinish2 start','assets'],
     ['bWaitForAssetLoadingToFinish2 end','assetsDone']
   ]);
@@ -101,7 +109,7 @@ function analyze(text) {
   ];
   for (const [id] of steps) event.set('[YIA] Reset '+(id==='startup'?'events':id),id);
   const begin = () => {
-    attempt={count:0,overrides:0,items:0};
+    attempt={count:0,overrides:0,items:0,readyItems:0,downloads:0,animFails:0,slowMods:0};
     attempts.push(attempt);
   };
   for (const line of text.split(/\r?\n/)) {
@@ -110,7 +118,12 @@ function analyze(text) {
     const time=Date.UTC(2000+Number(m[3]),m[2]-1,+m[1],+m[4],+m[5],+m[6],+m[7]);
     const type=m[9], msg=m[10].trim().replace(/\.$/,'');
     boot.first ??= time;
+    if (!attempt && !boot.menu && type==='Mod' && m[8]==='LOG' && msg.startsWith('loading ')) ++boot.local;
     if (!attempt && type==='General' && m[8]==='LOG') {
+      if (msg==='Loading Translations') boot.translations ??= time;
+      if (msg==='Loading Scripts') boot.scripts ??= time;
+      if (msg==='Loading Clothing') boot.clothing ??= time;
+      if (msg==='STATE: exit zombie.gameStates.TISLogoState') boot.logo ??= time;
       if (msg==='Loading Mods') boot.mods ??= time;
       if (msg==='Loading UI texture pack') boot.ui ??= time;
       if (msg==='Loading Lua') boot.lua ??= time;
@@ -133,17 +146,51 @@ function analyze(text) {
       attempt.failure=time;
       continue;
     }
-    if (m[8]!=='LOG' || !attempt.connect) continue;
+    if (!attempt.connect) continue;
+    if (attempt.firstMod && !attempt.ready && !attempt.leaveMenu) {
+      if (type==='General' && m[8]==='ERROR' && /^AdvancedAnimator\$\d+\.visitFileFailed>/.test(msg)) {
+        ++attempt.animFails;
+        attempt.firstAnim ??= time;
+        attempt.lastAnim=time;
+      }
+      if (type==='General' && m[8]==='LOG' && msg.startsWith('texturepack: loading ')) {
+        attempt.firstPack ??= time;
+        attempt.lastPack=time;
+      }
+      if (type==='Lua' && attempt.lastPack) attempt.firstScriptMessage ??= time;
+    }
+    if (m[8]!=='LOG') continue;
     if (type==='Mod') {
       if (msg.startsWith('loading ')) {
         attempt.firstMod ??= time;
+        if (attempt.lastMod!=null && time>=attempt.lastMod) {
+          const gap=time-attempt.lastMod;
+          if (gap>=1000) ++attempt.slowMods;
+          if (gap>(attempt.longestGap??-1)) {
+            attempt.longestGap=gap;
+            attempt.gapIndex=attempt.count;
+          }
+        }
         attempt.lastMod=time;
         ++attempt.count;
       } else if (/^mod ".*" overrides /.test(msg)) ++attempt.overrides;
     }
     if (type!=='General') continue;
     if (msg.startsWith('ConnectToServerState: Workshop')) attempt.workshop ??= time;
-    if (msg.startsWith('ConnectToServerState: WorkshopConfirm GetItemState()=')) ++attempt.items;
+    if (msg.startsWith('ConnectToServerState: onItemQueryCompleted ')) attempt.query ??= time;
+    if (msg.startsWith('ConnectToServerState: WorkshopConfirm GetItemState()=')) {
+      ++attempt.items;
+      attempt.firstCheck ??= time;
+      attempt.lastCheck=time;
+    }
+    if (/^ConnectToServerState: item state \w+ -> Ready\b/.test(msg)) {
+      ++attempt.readyItems;
+      attempt.lastReady=time;
+    }
+    if (/^ConnectToServerState: item state \w+ -> DownloadPending\b/.test(msg)) ++attempt.downloads;
+    if (msg.startsWith('IsoMetaGrid.Create: finished scanning directories in ')) attempt.scanned ??= time;
+    if (msg.startsWith('IsoMetaGrid.Create: finished loading in ')) attempt.loadedGrid ??= time;
+    if (/^game loading took \d+(?:\.\d+)? seconds?$/.test(msg) && attempt.world) attempt.loaded ??= time;
     if (msg.startsWith('[PersistentSurvivalCommunity]') && msg.includes('(OnResetLua:ConnectedToServer)')) attempt.ready ??= time;
     const key=event.get(msg);
     if (key) attempt[key] ??= time;
@@ -154,7 +201,7 @@ function analyze(text) {
       if (x!=null && y!=null && y>=x) rows.push([name,y-x]);
     };
     add('First log to menu',boot.first,boot.menu);
-    add('Startup mod scan',boot.mods,boot.ui);
+    add('Startup mods through translations',boot.mods,boot.ui);
     add('Startup Lua',boot.lua,boot.models);
     add('Login to loading screen exit',a.login,a.exit);
     add('Login to connection',a.login,a.connect);
@@ -176,12 +223,52 @@ function analyze(text) {
     add('After streaming to screen exit',a.streamed,a.exit);
     add('World events to object setup',a.events,a.objects);
     add('Final asset wait',a.assets,a.assetsDone);
+    add('Game loaded to screen exit',a.loaded,a.exit);
+    const summary=rows.length;
+    add('First log to startup mods',boot.first,boot.mods);
+    add('Startup mods to translations',boot.mods,boot.translations);
+    add('Translations and fonts to UI textures',boot.translations,boot.ui);
+    add('UI textures to scripts',boot.ui,boot.scripts);
+    add('Startup scripts to clothing',boot.scripts,boot.clothing);
+    add('Clothing and textures to Lua',boot.clothing,boot.lua);
+    add('Models to logo exit',boot.models,boot.logo);
+    add('Logo exit to menu',boot.logo,boot.menu);
+    add('Connection to Workshop reply',a.connect,a.query);
+    add('Workshop reply to first check',a.query,a.firstCheck);
+    add('First to last Workshop check',a.firstCheck,a.lastCheck);
+    add('Last check to last ready notice',a.lastCheck,a.lastReady);
+    add('Last ready notice to first mod',a.lastReady,a.firstMod);
+    add('Last mod to first texture pack',a.lastMod,a.firstPack);
+    add('First to last texture pack',a.firstPack,a.lastPack);
+    add('First to last animation warning',a.firstAnim,a.lastAnim);
+    add('Last texture pack to first Lua message',a.lastPack,a.firstScriptMessage);
+    add('First Lua message to scripts ready',a.firstScriptMessage,a.ready);
+    add('Map directory scan',a.map,a.scanned);
+    add('Map data loading',a.grid,a.loadedGrid);
+    add('Map scan to world initialization',a.map,a.initWorld);
+    add('World initialization to checksum',a.initWorld,a.verify);
+    add('Tiles loaded to map zones ready',a.tilesDone,a.zones);
+    add('Map zones ready to streaming',a.zones,a.stream);
+    add('Streaming done to player data',a.streamed,a.player);
+    add('Streaming done to world events',a.streamed,a.events);
+    add('World object setup',a.objects,a.objectsDone);
+    add('Object setup done to final asset wait',a.objectsDone,a.assets);
+    add('Final assets done to game loaded',a.assetsDone,a.loaded);
+    add('Connection to game loaded',a.connect,a.loaded);
     const total=a.exit && a.exit>=(a.login??a.connect) ? a.exit-(a.login??a.connect) : null;
     const status=a.exit?'Loading screen closed':a.failure?'Connection stopped':a.connect||a.login?'Partial join':'Startup only';
     const counts=a.connect?['Server mod entries = '+a.count,'Override notices = '+a.overrides,'Workshop item checks seen = '+a.items]:[];
-    const report=['Years in Autumn | Join report 1', 'Attempt '+(index+1)+' of '+attempts.length+' | '+status,...counts,
+    if (boot.mods) counts.push('Startup mod entries = '+boot.local);
+    if (a.items || a.readyItems) counts.push('Workshop ready notices = '+a.readyItems, 'Workshop download requests seen = '+a.downloads);
+    if (a.count) counts.push('Animation file warnings = '+a.animFails);
+    if (a.count>1 && a.longestGap!=null) {
+      counts.push('Mod entry gaps of at least one second = '+a.slowMods,
+        'Longest mod gap follows entry = '+a.gapIndex);
+      add('Longest time between mod entries',0,a.longestGap);
+    }
+    const report=['Years in Autumn | Join report 2', 'Attempt '+(index+1)+' of '+attempts.length+' | '+status,...counts,
       'Intervals in milliseconds. Some intervals overlap.', ...rows.map(([name,ms])=>name+' = '+ms)].join('\n');
-    return {rows,status,total,login:!!a.login,report,mods:a.count};
+    return {rows,summary,status,total,login:!!a.login,report,mods:a.count};
   }
   if (!attempts.length && (boot.lua || boot.menu || boot.mods)) begin();
   return attempts.map(make);
@@ -193,7 +280,7 @@ if (typeof document!=='undefined') {
   let reports=[],serial=0;
   function show() {
     const current=reports[el('attempt').selectedIndex];
-    const {rows,status,total,login,report,mods}=current;
+    const {rows,summary,status,total,login,report,mods}=current;
     el('plain').value=report;
     el('feedback').textContent='';
     el('total').textContent=total==null ? status : nice(total)+(login?' from login':' from connection');
@@ -201,7 +288,9 @@ if (typeof document!=='undefined') {
       (total==null?'The log has no complete join timer. Try another log or attempt.':'Timer ends when the loading screen closes.');
     const max=Math.max(1,...rows.map(r=>r[1]));
     el('chart').replaceChildren();
-    for (const [name,ms] of rows) {
+    el('detail').replaceChildren();
+    el('more').hidden=summary===rows.length;
+    for (const [index,[name,ms]] of rows.entries()) {
       const line=document.createElement('div');
       line.className='row';
       const left=document.createElement('span'),bar=document.createElement('div'),right=document.createElement('span');
@@ -213,7 +302,7 @@ if (typeof document!=='undefined') {
       fill.style.width=100*ms/max+'%';
       bar.append(fill);
       line.append(left,bar,right);
-      el('chart').append(line);
+      el(index<summary?'chart':'detail').append(line);
     }
     el('report').hidden=false;
     el('help').open=false;

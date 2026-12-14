@@ -119,7 +119,7 @@ def pack(target, entries):
 
 def pack_diagnostics():
     """Keep the optional support tools separate from both game launchers."""
-    name = 'YIA-Join-Tools.zip'
+    name = 'YIA-Join-Tools-2.zip'
     dest = DEST/name
     files = {
         'Read-me-first.txt': 'README.md',
@@ -141,7 +141,14 @@ def pack_diagnostics():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--offline',action='store_true',help='Use cached, verified ASM files')
+    parser.add_argument('--diagnostics-only',action='store_true',help='Package the two offline tools with Python alone')
     args = parser.parse_args()
+    if args.diagnostics_only:
+        DEST.mkdir(exist_ok=True)
+        checksum = pack_diagnostics()
+        (DEST/'YIA-Join-Tools-2.sha256').write_bytes(checksum.encode('ascii'))
+        print(checksum,end='')
+        return
     require(re.fullmatch(r'\d+\.\d+\.\d+',VERSION),'Use a three-part release number')
     compile_java(args.offline)
     test_java()

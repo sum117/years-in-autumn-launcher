@@ -85,7 +85,7 @@ Use **Settings → Open folder** to find your files. On first launch the tuned p
 
 ### If loading is slow
 
-**Using the regular Steam game?** [Download YIA Join Tools](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-Join-Tools.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.1.0/diagnostics/README.md) and review the output before sharing.
+**Using the regular Steam game?** [Download YIA Join Tools 2](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-Join-Tools-2.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/join-tools-v2/diagnostics/README.md) and review the output before sharing.
 
 Choose **Settings → Open folder** and look for `join-times.txt` after trying **Join YIA**. It records elapsed milliseconds from your launch request. It includes setup time if you needed a new build. The last connection timer starts when the game begins a login attempt and ends when its loading screen closes. A closed loading screen can precede a responsive world.
 
@@ -130,6 +130,8 @@ python3 scripts/package.py --offline
 ```
 
 Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.1.0-windows-x64.zip -Algorithm SHA256` with the Windows entry.
+
+The updated Join Tools 2 ZIP is a separate download attached to the 0.1.0 preview. Its [checksum](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-Join-Tools-2.sha256) and [source tag](https://github.com/sum117/years-in-autumn-launcher/tree/join-tools-v2) are separate from the original release. To build just this ZIP, run `python3 scripts/package.py --diagnostics-only`. No Java, Go or network access is needed for this step.
 
 The diagnostic tools have separate tests with synthetic data. Run `node tests/JoinReportTest.cjs` in Node.js 18+ and `pwsh -NoProfile -File tests/JoinSamplerTest.ps1` in PowerShell 7. The sampler uses simulated counters in these tests.
 
