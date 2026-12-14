@@ -1,0 +1,437 @@
+package yia.launch;
+
+import java.io.*;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import yia.ModCompile;
+import yia.ModFiles;
+import static yia.launch.Fileset.*;
+
+public final class LauncherTest {
+    private static final Progress QUIET = (stage,details,done,total) -> {};
+    private interface Operation { void run() throws Exception; }
+
+    private static void rejected(Operation action) throws Exception {
+        try {
+            action.run();
+        } catch (IOException expected) {
+            return;
+        }
+        throw new AssertionError("Expected the launcher to refuse this input");
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path root = Files.createTempDirectory("YIA test ç ");
+        try {
+            paths(root);
+            downloads(root);
+            options(root);
+            affinity(root);
+            durations();
+            progress(root);
+            reportQueue();
+            statistics(root);
+            preferences(root);
+            memory(root);
+            buddy(root);
+            var theme = new Theme();
+            assert theme.art.getWidth() == 1920 && theme.icon.getWidth() == 512;
+        } finally {
+            removeTree(root);
+        }
+        System.out.println("Launcher tests passed");
+    }
+
+    private static void paths(Path root) throws Exception {
+        Path app = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path data = root.resolve("profile");
+        Path steam = Files.createDirectory(root.resolve("game"));
+        rejected(() -> new Install(steam, steam.resolve("cache"), app, QUIET));
+        rejected(() -> new Install(steam, Path.of(System.getProperty("user.home"),"Zomboid","test"), app, QUIET));
+        if (!Profile.WINDOWS) {
+            Path indirect=Files.createSymbolicLink(root.resolve("redirect"),steam);
+            rejected(() -> new Install(steam,indirect.resolve("data"),app,QUIET));
+        }
+        var install = new Install(steam, data, app, QUIET);
+        assert install.root.startsWith(data);
+        assert install.current() == null;
+        rejected(() -> Profile.validateGame(steam));
+        try (var first = new Session(install)) {
+            rejected(() -> new Session(install).close());
+            rejected(()->first.verify(new Preferences(0,false,true,false)));
+            rejected(() -> first.play(false, false, false, true, true, System.nanoTime()));
+        }
+        try (var again = new Session(install)) {
+            assert again.install == install;
+        }
+        directory(install.root);
+        Path active = install.root.resolve("active");
+        atomicWrite(active, "../other".getBytes(StandardCharsets.UTF_8));
+        rejected(install::current);
+        String name = "client-" + UUID.randomUUID();
+        atomicWrite(active, name.getBytes(StandardCharsets.UTF_8));
+        assert install.current().equals(install.root.resolve(name));
+        if (!Profile.WINDOWS) {
+            Files.createSymbolicLink(install.root.resolve(name),steam);
+            rejected(install::current);
+        }
+        Path folder=root.resolve("AnimSets");
+        assert ModFiles.missing(folder.toFile());
+        Files.createDirectory(folder);
+        assert !ModFiles.missing(folder.toFile());
+        assert !ModFiles.missing(active.toFile());
+        if (!Profile.WINDOWS) {
+            Path link=Files.createSymbolicLink(root.resolve("broken"),root.resolve("missing-target"));
+            assert !ModFiles.missing(link.toFile());
+            Files.delete(link);
+        }
+        var media = root.resolve("media");
+        String add = root.resolve("mods/a/Example.lua").toString();
+        var candidates = ModCompile.candidates(Map.of(
+                "media/lua/shared/a.lua", add, "media/lua/server/b.lua", "ignore",
+                "media/lua/client/base.lua", media.resolve("base.lua").toString(), "media/ui/x.png", "ignore"), media);
+        assert candidates.equals(List.of(add.replace('\\','/')));
+        if (!Profile.WINDOWS) {
+            Path link = Files.createSymbolicLink(root.resolve("linked"), active);
+            rejected(() -> digest(link));
+            rejected(() -> tree(root, "linked"));
+            removeTree(link);
+            assert Files.isRegularFile(active);
+        }
+    }
+
+    private static void downloads(Path root) throws Exception {
+        var lock = Packages.lock();
+        assert lock.size() == 4;
+        assert lock.get(0).name().equals("pzopt-3d39148846-classes.zip");
+        assert lock.get(1).name().contains("42.22.2-0.3.9");
+        for (String url : List.of("https://github.com.example.org/x", "http://github.com/x",
+                "https://github.com:80/x", "https://example.org@github.com/a", "file:///bin")) {
+            assert !Packages.trusted(URI.create(url));
+        }
+        for (String name : List.of("../up", "/bin", "a//b", "a\\b", "d:/evil", "x/./file", "")) {
+            rejected(() -> Packages.destination(root, name));
+        }
+        assert Packages.destination(root, "media/test").equals(root.resolve("media/test"));
+        Path cache = root.resolve("cache");
+        rejected(() -> Packages.resolve(cache, false, QUIET));
+        byte[] bytes = "sample".getBytes(StandardCharsets.UTF_8);
+        var fixture = new Packages.Artifact(digest(bytes), bytes.length, URI.create("https://github.com/a.zip"));
+        var output = new ByteArrayOutputStream();
+        Packages.transfer(new ByteArrayInputStream(bytes), output, fixture, QUIET);
+        assert Arrays.equals(bytes, output.toByteArray());
+        rejected(() -> Packages.transfer(new ByteArrayInputStream(new byte[7]), output, fixture, QUIET));
+        rejected(() -> Packages.transfer(new ByteArrayInputStream(new byte[5]), output, fixture, QUIET));
+        var file = cache.resolve(lock.get(0).name());
+        Files.write(file, bytes);
+        assert fixture.valid(file);
+        assert !lock.get(0).valid(file);
+        rejected(() -> Packages.resolve(cache, true, QUIET));
+        assert Arrays.equals(bytes, Files.readAllBytes(file));
+        Files.write(file, new byte[bytes.length]);
+        assert !fixture.valid(file);
+        rejected(() -> Packages.standard(bytes));
+    }
+
+    private static void options(Path root) throws Exception {
+        Path steam = root.resolve("game"), home = root.resolve("profile");
+        var options = Main.Options.parse(new String[]{"--game",steam.toString(),"--data",home.toString(),
+                "--verify","--offline","--reference","--uncapped"});
+        assert options.game().equals(steam) && options.data().equals(home);
+        assert options.offline() && options.unlimited() && !options.fast() && options.action().equals("--verify");
+        rejected(() -> Main.Options.parse(new String[]{"--game"}));
+        rejected(() -> Main.Options.parse(new String[]{"--menu","--join","--game",steam.toString()}));
+        rejected(() -> Main.Options.parse(new String[]{"--game",steam.toString(),"-nosteam"}));
+        var reference = properties("reference.properties");
+        Reference.verifyProfile(reference);
+        for (String key : List.of("vmAgents","saved","uncapped")) {
+            Object old = reference.setProperty(key,"00");
+            rejected(() -> Reference.verifyProfile(reference));
+            reference.put(key,old);
+        }
+        assert !Main.recommended(16L<<30) && Main.recommended(31L<<30);
+        for (boolean uncapped : new boolean[]{true,false}) {
+            var settings = Profile.settings(uncapped);
+            assert settings.size() == 66 && settings.get("luaChecksumExempt").equals("false");
+            assert "auto".equals(settings.get("uncappedFps")) != uncapped;
+            var menu = Profile.game(steam,home,uncapped,false,false);
+            assert menu.stream().filter(x -> x.startsWith("-javaagent:")).toList().equals(Profile.AGENTS);
+            assert menu.containsAll(List.of("-Xmx8g","-Dzomboid.steam=1","-cachedir="+home.resolve("player")));
+            assert !menu.contains("+connect") && !menu.contains("-Dyia.fastJoin=true") && !menu.contains("-nosteam");
+            assert menu.stream().filter(x -> x.startsWith("-Dpzopt.")).count() == 66;
+            var join = Profile.game(steam,home,uncapped,true,true);
+            assert join.subList(join.size()-2, join.size()).equals(List.of("+connect","66.51.99.128:16261"));
+            assert join.contains("-Dyia.fastJoin=true");
+            assert join.stream().noneMatch(s -> s.toLowerCase(Locale.ROOT).contains("password"));
+            assert !Profile.process(menu,steam,home).environment().containsKey("_JAVA_OPTIONS");
+        }
+    }
+
+    private static void affinity(Path root) throws Exception {
+        Path sys = Files.createDirectory(root.resolve("system"));
+        String cpu = "model name\t: AMD Ryzen 9 9950X3D 16-Core Processor";
+        String status = "Cpus_allowed_list:\t0-31";
+        Files.writeString(sys.resolve("online"),"0-31");
+        for (int i=0; i<32; i++) {
+            Path cache = Files.createDirectories(sys.resolve("cpu"+i+"/cache/index3"));
+            Files.writeString(cache.resolve("level"),"3\n");
+            Files.writeString(cache.resolve("size"),i%16<8?"98304K":"32768K");
+            Files.writeString(cache.resolve("shared_cpu_list"),i%16<8?"0-7,16-23":"8-15,24-31");
+        }
+        assert Placement.selection(sys,cpu,status).equals("0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23");
+        assert Placement.selection(sys,cpu,status.replace("31","29")).isEmpty();
+        assert Placement.selection(sys,"unknown",status).isEmpty();
+        Files.delete(sys.resolve("cpu0/cache/index3/level"));
+        assert Placement.selection(sys,cpu,status).isEmpty();
+    }
+
+    private static void reportQueue() throws Exception {
+        var writer=GameProgress.reportWriter();
+        var running=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var entries=new ArrayList<Integer>();
+        try {
+            writer.execute(()->{
+                running.countDown();
+                try { release.await(5,java.util.concurrent.TimeUnit.SECONDS); }
+                catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
+                entries.add(0);
+            });
+            assert running.await(5,java.util.concurrent.TimeUnit.SECONDS);
+            for (int i=1;i<=500;i++) {
+                int snapshot=i;
+                writer.execute(()->entries.add(snapshot));
+            }
+            assert writer.getQueue().size()==1;
+        } finally {
+            release.countDown();
+            writer.shutdown();
+        }
+        assert writer.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS);
+        assert entries.equals(List.of(0,500));
+    }
+
+    private static void statistics(Path root) throws Exception {
+        assert LoadingStats.counters("79 13 33 49329 1014").equals("79 13 33 49329 1014");
+        assert LoadingStats.counters("2 - - 1 -").equals("2 - - 1 -");
+        for (String line:new String[]{"0 0 0 IP 88","name","0 0 0 0 0\n1","0 0 0 0","",null}) {
+            assert LoadingStats.counters(line).equals("- - - - -");
+        }
+        Path fixture=Files.writeString(root.resolve("reading"),"nope: 4\nMemAvailable:   4310 kB\n"+
+                "read_bytes: 520010\nsome avg10=1 avg60=1 avg300=1 total=6789\n");
+        assert LoadingStats.proc(fixture,"MemAvailable:")==4310;
+        assert LoadingStats.proc(fixture,"read_bytes:")==520010;
+        assert LoadingStats.proc(fixture,"some ")==6789;
+        assert LoadingStats.proc(fixture,"missing")==-1;
+        assert LoadingStats.proc(root.resolve("missing"),"x")==-1;
+        if (!Profile.WINDOWS) {
+            long start=System.nanoTime();
+            var child=new ProcessBuilder("/bin/cat").start();
+            try (var stats=new LoadingStats(child,root.resolve("YIA.jar"),start,GameMemory.choose(16L<<30,0))) {
+                var report=root.resolve("loading.txt");
+                var timeline=new GameProgress(QUIET,true,start,report);
+                timeline.launched(stats);
+                long end=start+5_000_000_000L;
+                while (!Files.isRegularFile(report) && System.nanoTime()<end) Thread.sleep(10);
+                String first=Files.readString(report);
+                assert first.contains("Game process started") && first.lines().anyMatch(s->s.matches("[0-9]+ .*"));
+                timeline.line("LOG  : General      f:0> STATE: exit zombie.gameStates.GameLoadingState");
+                timeline.closed();
+                String text=Files.readString(report);
+                assert text.contains("Status = Loading screen closed");
+                assert text.contains("Game heap limit (MiB) = 6144");
+                assert text.lines().anyMatch(s->s.matches("[0-9]+ ([0-9]+|-) ([0-9]+|-) ([0-9]+|-) ([0-9]+|-)"));
+                assert !text.contains(root.toString()) && !text.contains("cat");
+            } finally {
+                child.destroyForcibly().waitFor();
+            }
+        }
+    }
+
+    private static void durations() {
+        var d=new GameProgress.Durations();
+        d.note("Loading game assets / Lua",110);
+        d.note("Loading game assets / Models and animation",232);
+        d.note("Checking Workshop items / Steam",240);
+        d.note("Checking Workshop items / Steam",245);
+        d.note("Checking server mods / Installed files",370);
+        d.note("Reloading Lua / Finding game files",390);
+        d.note("Reloading Lua / Indexing server mods",400);
+        d.note("Reloading Lua / injected text",403);
+        d.note("Reloading Lua / Finding Lua files",423);
+        d.note("Reloading Lua / Running mod startup events",543);
+        d.note("Server scripts ready / Waiting for world data",998);
+        d.note("Loading the world / Requesting game data",1001);
+        d.note("Streaming the map / Nearby chunks",1020);
+        d.note("Map streaming wait finished",1500);
+        assert !d.report().contains("World loading");
+        d.note("Loading screen closed / Continue in the game",1901);
+        String text=d.report();
+        assert text.contains("Startup Lua = 122\n") && text.contains("Workshop checks and updates = 130\n");
+        assert text.contains("Server mod reload = 608\n") && text.contains("Finding game files = 10\n");
+        assert text.contains("Finding and running Lua files = 120\n") && text.contains("Running mod startup events = 455\n");
+        assert text.contains("World loading = 900\n") && text.contains("Map streaming wait = 480\n");
+        assert !text.contains("Indexing server mods") && !text.contains("injected") && !text.contains("Lua checksum");
+        d.retry();
+        assert d.report().contains("Startup Lua = 122\n") && !d.report().contains("Server mod reload");
+        d.note("Lua checksum finished",2011);
+        d.note("Verifying Lua files / Server checksums",2050);
+        assert !d.report().contains("Lua checksum");
+    }
+
+    private static void progress(Path root) throws Exception {
+        var messages = new ArrayList<String>();
+        var progress = new GameProgress((title, text, done, all) -> messages.add(title+" "+text), true, System.nanoTime(), root.resolve("join-times.txt"));
+        progress.launched();
+        String prefix = "LOG  : General      f:0 st:0> ";
+        String mod = "LOG  : Mod          f:0 st:0> loading not-for-display\n";
+        String data = mod + prefix+"ConnectToServerState: Start\r\n" + mod.repeat(5) +
+                "unexpected " + "x".repeat(200000) + "\n" + prefix+"client: DoLuaChecksum start\n" +
+                prefix + "STATE: exit zombie.gameStates.GameLoadingState";
+        progress.read(new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)));
+        assert progress.inWorld();
+        assert messages.size() == 5 && messages.get(2).contains("5 mod entries");
+        assert messages.stream().noneMatch(s -> s.contains("not-for-display"));
+        progress.line(prefix+"ConnectToServerState: Start");
+        assert !progress.inWorld();
+        progress.line("WARN : Multiplayer f:0 at AccessDeniedPacket.processClientLoading> ReceiveAccessDenied: Wrong username or password given");
+        assert messages.get(messages.size()-1).startsWith("Check your server login");
+        progress.line("LOG  : Lua f:0> UDPConnecting not-for-display");
+        assert messages.get(messages.size()-1).startsWith("Contacting the server");
+        progress.line(prefix+"ConnectToServerState: Start");
+        int count = messages.size();
+        for (int i=0; i<250; i++) {
+            progress.line(prefix+"ConnectToServerState: WorkshopConfirm GetItemState()=not-for-display");
+        }
+        assert messages.size() == count+1 && messages.get(count).startsWith("Checking Workshop items");
+        progress.line(mod.trim());
+        progress.line(prefix+"[ZB] java mod list to load:");
+        progress.line(prefix+"[ZB] Loader.loadMods() took not-for-display");
+        progress.line(prefix+"[Viewpoint] classes ahead: not-for-display");
+        progress.line(prefix+"[Viewpoint] renderer started in not-for-display");
+        String texture=prefix+"[MinidoracatJavaPatch][TexPipelineGuard] bytes=123 hwmBytes=";
+        progress.line(texture+"1477767500 not-for-display");
+        progress.line(texture+"1925");
+        progress.line(prefix+"[MinidoracatJavaPatch][TexPipelineGuard] hwmBytes=1610612736");
+        progress.line(texture+"9999999999999999999999999");
+        progress.line(prefix+"[YIA] Reset packs");
+        assert Files.readString(root.resolve("join-times.txt")).contains("Reloading Lua / Loading mod packs");
+        progress.line(prefix+"[YIA] Precompiling not-for-display");
+        progress.line(prefix+"[YIA] Reset definitions");
+        assert messages.get(messages.size()-1).contains("Item definitions and scripts");
+        progress.line(prefix+"[YIA] Definitions 1250");
+        assert messages.get(messages.size()-1).contains("1250 files");
+        progress.line(prefix+"[YIA] Definitions 2613 done");
+        progress.line(prefix+"[YIA] Lua shared 250");
+        progress.line(prefix+"[YIA] Lua client 1779 done");
+        int n=messages.size();
+        progress.line(prefix+"[YIA] Lua shared 123 not-for-display");
+        progress.line(prefix+"[YIA] Reset definitions not-for-display");
+        progress.line(prefix+"[YIA] Reset not-for-display");
+        progress.line(prefix+"[YIA] Definitions 250 not-for-display");
+        progress.line(prefix+"[YIA] Definitions 12345678901");
+        progress.line(prefix+"[YIA] Lua token 250");
+        progress.line(prefix+"[YIA] Lua client 54321678987654321");
+        assert messages.size()==n;
+        progress.line(prefix+"STATE: exit zombie.gameStates.GameLoadingState");
+        assert !progress.viewInterfaceOff();
+        var saved=root.resolve("join-times.txt");
+        String duration=Files.readAllLines(saved).stream().filter(s->s.startsWith("Last connection")).findFirst().orElseThrow();
+        String warning="[ViewpointUI] Viewpoint changed; the interface stays off";
+        progress.line(prefix+warning+" not-for-display");
+        progress.line("LOG  : Lua f:0> "+warning);
+        assert !progress.viewInterfaceOff();
+        progress.line(prefix+warning);
+        assert progress.viewInterfaceOff();
+        progress.closed();
+        String timeline=Files.readString(saved);
+        assert timeline.contains("ViewpointUI disabled itself.") && timeline.contains("Status = Loading screen closed");
+        assert Files.readAllLines(saved).contains(duration);
+        assert timeline.contains("Peak texture pipeline memory observed (MiB) = 1536");
+        assert timeline.contains("Viewpoint / Renderer started");
+        assert timeline.contains("ZombieBuddy / Client mod loader finished");
+        assert timeline.contains("Server definitions / 2613 files  ·  Finished");
+        assert timeline.contains("Server Lua / Shared  ·  250 files");
+        assert timeline.contains("Server Lua / Client  ·  1779 files  ·  Finished");
+        assert timeline.contains("Game process started") && timeline.contains("Loading screen closed");
+        assert timeline.contains("Last connection to loading screen exit (ms)") && timeline.contains("on last attempt = 1");
+        var boot=new GameProgress((a,b,c,d)->{},true,System.nanoTime(),root.resolve("boot-times.txt"));
+        boot.line(prefix+"Loading Lua");
+        boot.line(prefix+"[YIA] Lua shared 1017 done");
+        assert Files.readString(root.resolve("boot-times.txt")).contains("Startup Lua / Shared  ·  1017 files");
+        boot.closed();
+        assert Files.readString(root.resolve("boot-times.txt")).contains("Game closed");
+        var retries=new GameProgress(QUIET,true,System.nanoTime(),root.resolve("retries.txt"));
+        retries.launched();
+        for (int i=0;i<350;i++) retries.line(prefix+"ConnectToServerState: WorkshopInit");
+        retries.line(prefix+"STATE: exit zombie.gameStates.GameLoadingState");
+        String report=Files.readString(root.resolve("retries.txt"));
+        assert report.contains("Earlier stages omitted") && report.contains("Game process started");
+        assert report.contains("Loading screen closed / Continue in the game") && report.lines().count()<210;
+        assert !timeline.contains("not-for-display") && !timeline.contains("user") && !timeline.contains("password");
+        assert messages.stream().noneMatch(s -> s.contains("not-for-display"));
+    }
+
+    private static void buddy(Path root) throws Exception {
+        var game = Files.createDirectories(root.resolve("example/steamapps/common/ProjectZomboid"));
+        rejected(()->ZombieBuddy.source(game, root));
+        Files.writeString(game.resolve("ZombieBuddy.jar"), "incorrect");
+        rejected(()->ZombieBuddy.source(game, root));
+        var dir=Files.createDirectories(root.resolve("example/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs"));
+        Files.writeString(dir.resolve("ZombieBuddy.jar"), "unexpected change");
+        rejected(()->ZombieBuddy.source(game, root));
+        var options = new Main.Options(game,root.resolve("buddy"),"",true,false,true);
+        assert !Preferences.load(options).buddy();
+        new Preferences(12288,false,true,true).write(options.data());
+        assert Preferences.load(options).buddy();
+        assert !Preferences.load(new Main.Options(game,options.data(),"",true,false,false)).buddy();
+    }
+
+    private static void memory(Path root) throws Exception {
+        assert GameMemory.automatic(-1)==3072 && GameMemory.automatic(0)==3072;
+        assert GameMemory.automatic(8L<<30)==3072;
+        for (int gb : new int[]{12,16,24,32,64}) assert GameMemory.automatic((long)gb<<30)==6144;
+        for (int mb=1024;mb<=131072;mb+=63) {
+            long ram=(long)mb<<20;
+            assert GameMemory.minimum(ram)<=GameMemory.automatic(ram) && GameMemory.automatic(ram)<=GameMemory.maximum(ram);
+            assert GameMemory.choose(ram,0).limit()<=6144;
+        }
+        assert GameMemory.choose(32L<<30,12288).label().equals("12 GiB");
+        assert GameMemory.choose(32L<<30,8192).equals(GameMemory.REFERENCE);
+        assert GameMemory.choose(16L<<30,12288).limit()==8192;
+        assert GameMemory.read("-512")==0 && GameMemory.read("3141")==0 && GameMemory.read("12288")==12288;
+        Path data=root.resolve("memory");
+        var opts=new Main.Options(root,data,"",true,false,true);
+        assert Preferences.load(opts).memory()==0;
+        var override=new Preferences(12288,true,true,false);
+        override.write(data);
+        assert Preferences.load(opts).equals(override);
+        for (int requested : new int[]{0,4096,6144,8192,12288}) {
+            var heap=GameMemory.choose(32L<<30,requested);
+            var args=Profile.game(root,data,false,true,true,heap);
+            assert args.stream().filter(v->v.startsWith("-Xmx")).count()==1;
+            assert args.stream().filter(v->v.startsWith("-Xms")).count()==1;
+            assert args.stream().filter(v->v.startsWith("-javaagent:")).toList().equals(Profile.AGENTS);
+            assert args.contains(heap.fixed()?"-Xmx8g":"-Xmx"+heap.limit()+"m");
+            assert args.contains(heap.fixed()?"-XX:+AlwaysPreTouch":"-XX:-AlwaysPreTouch");
+            assert args.contains("-Dpzopt.gcHeapFixed="+heap.fixed());
+            assert args.contains("-Dpzopt.gcPreTouch="+heap.fixed());
+            assert args.contains("-Dpzopt.luaChecksumExempt=false");
+        }
+    }
+
+    private static void preferences(Path root) throws Exception {
+        Path old = Files.createDirectories(root.resolve("Zomboid")).resolve("options.ini");
+        Files.writeString(old, "version=8\nwidth=1440\n");
+        Path profile = root.resolve("profile");
+        Profile.preferences(profile, root);
+        Path copy = profile.resolve("player/options.ini");
+        assert Files.mismatch(old,copy) == -1;
+        Files.writeString(copy, "version=8\nwidth=1920\n");
+        Profile.preferences(profile, root);
+        assert Files.readString(copy).contains("1920") && Files.readString(old).contains("1440");
+        assert Files.readString(profile.resolve("player/pzopt/framecap.ini")).contains("gameFps=0");
+    }
+}

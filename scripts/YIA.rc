@@ -1,0 +1,27 @@
+1 ICON "YIA.ico"
+
+1 VERSIONINFO
+ FILEVERSION YIA_VERSION_NUM
+ PRODUCTVERSION YIA_VERSION_NUM
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Years in Autumn contributors"
+      VALUE "FileDescription", "Years in Autumn launcher"
+      VALUE "FileVersion", YIA_VERSION_TEXT
+      VALUE "InternalName", "YIA"
+      VALUE "LegalCopyright", "Copyright 2026 Years in Autumn contributors"
+      VALUE "OriginalFilename", "YIA.exe"
+      VALUE "ProductName", "Years in Autumn"
+      VALUE "ProductVersion", YIA_VERSION_TEXT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

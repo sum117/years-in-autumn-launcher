@@ -1,0 +1,36 @@
+YEARS IN AUTUMN
+Project Zomboid 42.22.2  /  Windows and Linux x64
+
+1. Open Steam. Install the supported game build and launch it normally once.
+   Close the game and keep Steam running.
+2. Register with the community and subscribe to the server collection.
+   Discord     https://discord.gg/hCEdeJwNzq
+   Collection  https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868
+   Wait for Steam to finish downloading items.
+3. Extract the whole archive to its own folder outside Steam.
+   Windows     Open YIA.exe
+   Linux       Run ./YIA in the extracted folder
+   Keep YIA.jar next to the executable.
+4. Select Set up and join. Review the packages and space requirement.
+   On later visits select Join YIA. Use your registered name in the game.
+   Project Zomboid handles the login and server checks.
+
+Use Tuned menu to start the optimized client without connecting.
+Use Normal game for your usual Steam installation and saves.
+
+In Settings, drag Game memory to choose your Java heap limit, then Save.
+Auto selects the 6 GiB server minimum where possible. Machines with less
+memory get a lower limit and a warning. MiniDoraCat recommends 32 GB of
+system RAM. Your saved FPS limit stays in effect by default.
+
+For optional ZombieBuddy and Viewpoint support, see README.md.
+If joining is slow, look for join-times.txt in Settings > Open folder.
+It includes stage times, RAM, CPU and disk readings. It stays on your PC.
+
+No administrator privileges, Steam password or additional Java installation
+are needed. Never give a launcher your Steam password.
+
+Read README.md for the optional Steam shortcut, supported versions, update
+and rollback steps. Keep generated files in your own data folder.
+
+https://github.com/sum117/years-in-autumn-launcher

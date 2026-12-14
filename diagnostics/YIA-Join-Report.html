@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Years in Autumn · Join report</title>
+<style>
+:root { color-scheme:dark; --text:#f2efdf; --gold:#efb454; --muted:#bfbea9; --divider:#404436; --panel:#20241c }
+* { box-sizing:border-box }
+body { background:#151912; color:var(--text); font:15px/1.55 system-ui,sans-serif; margin:0 }
+main { max-width:780px; margin:auto; padding:clamp(16px,4vw,44px) 20px 56px }
+header, .bar, .actions, .row { display:flex; align-items:center; gap:12px }
+header { font-size:12px; text-transform:uppercase; letter-spacing:.22em; font-weight:750; color:var(--gold) }
+header svg { width:32px; height:36px; flex:none }
+h1 { font-size:clamp(32px,6vw,46px); letter-spacing:-.035em; margin:14px 0 4px; line-height:1.15 }
+h2 { font-size:21px; letter-spacing:-.02em; margin:22px 0 6px }
+p { margin:5px 0 12px } p,details { color:var(--muted) }
+#zone { position:relative; display:block; cursor:pointer; border:1px dashed #818464; background:var(--panel); border-radius:9px; margin:20px 0 12px; padding:22px 14px; text-align:center }
+#zone:hover,#zone:focus-within,#zone.over { border-color:var(--gold); outline:1px solid var(--gold) }
+input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100% }
+#zone b,.primary { font-weight:730; color:#21180d; background:var(--gold); border-radius:5px; padding:9px 18px; display:inline-block }
+#zone span { display:block; color:var(--muted); font-size:13px; margin-top:9px }
+small { color:var(--muted); font-size:13px }
+button,select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--divider); padding:8px 14px; border-radius:5px; cursor:pointer }
+button:hover { border-color:var(--gold) } button.primary { border:0 }
+details { font-size:14px; margin:16px 0 } summary { cursor:pointer; color:var(--text) }
+code { display:block; font:13px/1.5 ui-monospace,monospace; padding:7px 10px; color:var(--text); background:var(--panel); overflow-wrap:anywhere; margin:5px 0 9px; border-radius:4px }
+#error { color:#ffc27f } #report { margin-top:22px; border-top:1px solid var(--divider); padding-top:14px }
+.bar,.actions { flex-wrap:wrap; justify-content:space-between }
+#total { color:var(--gold); font-size:22px; font-weight:680 }
+.row { display:grid; grid-template-columns:minmax(200px,1fr) 35% 78px; padding:6px 0; border-bottom:1px solid var(--divider); font-size:14px }
+.track { height:7px; border-radius:3px; background:#363d2e; overflow:hidden }
+.fill { height:7px; border-radius:3px; background:#a1b58a }
+.row span:last-child { text-align:right; font-variant-numeric:tabular-nums }
+#plain { display:block; width:100%; padding:11px; background:#12150f; border:1px solid var(--divider); color:var(--text); border-radius:6px; min-height:164px; font:13px/1.45 ui-monospace,monospace; resize:vertical; margin:12px 0 }
+#feedback { min-height:24px; font-size:13px } .actions { justify-content:flex-start }
+@media(max-width:550px) {
+ .row {grid-template-columns:auto 69px; gap:4px 6px} .track { grid-row:2;grid-column:1/3 }
+ #total {font-size:20px}
+}
+</style>
+</head>
+<body><main>
+<header><svg aria-hidden="true" viewBox="0 0 40 44" fill="currentColor"><path d="M20 1 25 12 30 9 29 20 38 15 36 22 40 24 29 32 31 36 21 34 22 43 18 43 19 34 9 36 11 32 0 24 4 22 2 15 11 20 10 9 15 12Z"/></svg>Years in Autumn</header>
+<h1>Where did the wait go?</h1>
+<p>Open a Project Zomboid debug log from a slow join. This page works offline. Your log stays on this computer.</p>
+<label id="zone"><input type="file" id="file" accept=".txt,text/plain" aria-label="Choose a timestamped Project Zomboid debug log">
+<b>Choose a debug log</b><span>Or drop one file ending in _DebugLog.txt here</span></label>
+<div id="error" role="alert"></div>
+<details id="help" open><summary>Find your log</summary>
+<p>On Windows, press Win + R, paste the folder for the game you played and press Enter.</p>
+Regular game<code>%USERPROFILE%\Zomboid\Logs</code>
+YIA launcher<code>%LOCALAPPDATA%\YearsInAutumn\player\Logs</code>
+<p>Open the newest matching file, or check a dated subfolder for an older join. Use the original text file. The console log often lacks timestamps.</p>
+Linux folders<code>~/Zomboid/Logs<br>~/.local/share/YearsInAutumn/player/Logs</code>
+</details>
+<section id="report" hidden>
+<div class="bar"><div id="total"></div><select id="attempt" aria-label="Choose a connection attempt"></select></div>
+<p id="state"></p>
+<div id="chart"></div>
+<small>Each row uses two events recorded by the game. Some rows overlap. The loading screen can close before the world responds.</small>
+<h2>Share just the timings</h2>
+<p>Check the text below before sending it to the team. Keep the original log private. Include whether the game and Workshop are on an SSD or a hard drive if you know.</p>
+<textarea id="plain" readonly spellcheck="false" aria-label="Timing report to share"></textarea>
+<div class="actions"><button id="save" class="primary">Save report</button><button id="copy">Copy text</button></div>
+<div id="feedback" role="status"></div>
+</section>
+</main>
+<script>
+'use strict';
+
+// Only known labels, relative durations and counts leave the parser.
+function analyze(text) {
+  const boot = {};
+  const attempts = [];
+  let attempt;
+  const event = new Map([
+    ['ConnectToServerState: TestTCP','requirements'],
+    ['ConnectToServerState: CheckMods','checked'],
+    ['STATE: exit zombie.gameStates.MainScreenState','leaveMenu'],
+    ['STATE: exit zombie.gameStates.LoadingQueueState','world'],
+    ['STATE: exit zombie.gameStates.GameLoadingState','exit'],
+    ['IsoMetaGrid.Create: begin scanning directories','map'],
+    ['client: DoLuaChecksum start','verify'],
+    ['client: DoLuaChecksum end','verified'],
+    ['LoadTileDefinitions start','tiles'],
+    ['LoadTileDefinitions end','tilesDone'],
+    ['WorldStreamer.isBusy() loop start','stream'],
+    ['WorldStreamer.isBusy() loop end','streamed'],
+    ['triggerEvent OnGameTimeLoaded','events'],
+    ['GlobalObjects.initSystems() start','objects'],
+    ['bWaitForAssetLoadingToFinish2 start','assets'],
+    ['bWaitForAssetLoadingToFinish2 end','assetsDone']
+  ]);
+  const steps = [
+    ['media','Finding game files'],['mods','Indexing server mods'],['packs','Loading mod packs'],
+    ['languages','Translations and settings'],['definitions','Item definitions and scripts'],
+    ['animations','Mod animations'],['outfits','Outfits and models'],['actions','Animation sets and actions'],
+    ['lua','Finding and running Lua files'],['startup','Mod startup events']
+  ];
+  for (const [id] of steps) event.set('[YIA] Reset '+(id==='startup'?'events':id),id);
+  const begin = () => {
+    attempt={count:0,overrides:0,items:0};
+    attempts.push(attempt);
+  };
+  for (const line of text.split(/\r?\n/)) {
+    const m=/^\[(\d\d)-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3})\]\s+(LOG|WARN|ERROR)\s*:\s*(\w+)\s+[^>]*>\s*(.*)$/.exec(line.slice(0,1024));
+    if (!m || +m[1]<1 || +m[1]>31 || +m[2]<1 || +m[2]>12 || +m[4]>23 || +m[5]>59 || +m[6]>59) continue;
+    const time=Date.UTC(2000+Number(m[3]),m[2]-1,+m[1],+m[4],+m[5],+m[6],+m[7]);
+    const type=m[9], msg=m[10].trim().replace(/\.$/,'');
+    boot.first ??= time;
+    if (!attempt && type==='General' && m[8]==='LOG') {
+      if (msg==='Loading Mods') boot.mods ??= time;
+      if (msg==='Loading UI texture pack') boot.ui ??= time;
+      if (msg==='Loading Lua') boot.lua ??= time;
+      if (msg==='Loading models and animations') boot.models ??= time;
+      if (msg==='STATE: exit zombie.gameStates.TermsOfServiceState') boot.menu ??= time;
+    }
+    if (type==='Lua' && m[8]==='LOG' && /^UDPConnecting\b/.test(msg)) {
+      begin();
+      attempt.login=time;
+      continue;
+    }
+    if (type==='General' && m[8]==='LOG' && msg==='ConnectToServerState: Start') {
+      if (!attempt || attempt.connect || attempt.failure) begin();
+      attempt.connect=time;
+      continue;
+    }
+    if (!attempt || attempt.exit || attempt.failure) continue;
+    if ((type==='Multiplayer' && msg.startsWith('ReceiveAccessDenied:')) ||
+        (type==='General' && msg==='ConnectToServerState: Fail')) {
+      attempt.failure=time;
+      continue;
+    }
+    if (m[8]!=='LOG' || !attempt.connect) continue;
+    if (type==='Mod') {
+      if (msg.startsWith('loading ')) {
+        attempt.firstMod ??= time;
+        attempt.lastMod=time;
+        ++attempt.count;
+      } else if (/^mod ".*" overrides /.test(msg)) ++attempt.overrides;
+    }
+    if (type!=='General') continue;
+    if (msg.startsWith('ConnectToServerState: Workshop')) attempt.workshop ??= time;
+    if (msg.startsWith('ConnectToServerState: WorkshopConfirm GetItemState()=')) ++attempt.items;
+    if (msg.startsWith('[PersistentSurvivalCommunity]') && msg.includes('(OnResetLua:ConnectedToServer)')) attempt.ready ??= time;
+    const key=event.get(msg);
+    if (key) attempt[key] ??= time;
+  }
+  function make(a,index) {
+    const rows=[];
+    const add=(name,x,y)=> {
+      if (x!=null && y!=null && y>=x) rows.push([name,y-x]);
+    };
+    add('First log to menu',boot.first,boot.menu);
+    add('Startup mod scan',boot.mods,boot.ui);
+    add('Startup Lua',boot.lua,boot.models);
+    add('Login to loading screen exit',a.login,a.exit);
+    add('Login to connection',a.login,a.connect);
+    add('Connection to loading screen exit',a.connect,a.exit);
+    add('Connection to first server mod',a.connect,a.firstMod);
+    add('Workshop checks and updates',a.workshop,a.checked);
+    add('First mod to server scripts ready',a.firstMod,a.ready);
+    add('First to last mod entry',a.firstMod,a.lastMod);
+    add('Last mod to server scripts ready',a.lastMod,a.ready);
+    add('Server mod reload',a.media,a.ready);
+    steps.forEach(([id,name],i)=>add(name,a[id],a[steps[i+1]?.[0] || 'ready']));
+    add('Server queue',a.leaveMenu,a.world);
+    add('World loading',a.world,a.exit);
+    add('World request to map scan',a.world,a.map);
+    add('Map scan to streaming',a.map,a.stream);
+    add('Lua checksum',a.verify,a.verified);
+    add('Tile definitions',a.tiles,a.tilesDone);
+    add('Nearby map streaming',a.stream,a.streamed);
+    add('After streaming to screen exit',a.streamed,a.exit);
+    add('World events to object setup',a.events,a.objects);
+    add('Final asset wait',a.assets,a.assetsDone);
+    const total=a.exit && a.exit>=(a.login??a.connect) ? a.exit-(a.login??a.connect) : null;
+    const status=a.exit?'Loading screen closed':a.failure?'Connection stopped':a.connect||a.login?'Partial join':'Startup only';
+    const counts=a.connect?['Server mod entries = '+a.count,'Override notices = '+a.overrides,'Workshop item checks seen = '+a.items]:[];
+    const report=['Years in Autumn | Join report 1', 'Attempt '+(index+1)+' of '+attempts.length+' | '+status,...counts,
+      'Intervals in milliseconds. Some intervals overlap.', ...rows.map(([name,ms])=>name+' = '+ms)].join('\n');
+    return {rows,status,total,login:!!a.login,report,mods:a.count};
+  }
+  if (!attempts.length && (boot.lua || boot.menu || boot.mods)) begin();
+  return attempts.map(make);
+}
+
+if (typeof document!=='undefined') {
+  const el=id=>document.getElementById(id);
+  const nice=ms=>ms<60000 ? (ms/1000).toFixed(2)+' s' : Math.floor(ms/60000)+'m '+Math.floor(ms%60000/1000)+'s';
+  let reports=[],serial=0;
+  function show() {
+    const current=reports[el('attempt').selectedIndex];
+    const {rows,status,total,login,report,mods}=current;
+    el('plain').value=report;
+    el('feedback').textContent='';
+    el('total').textContent=total==null ? status : nice(total)+(login?' from login':' from connection');
+    el('state').textContent=(mods?mods+(mods===1?' server mod entry. ':' server mod entries. '):'')+
+      (total==null?'The log has no complete join timer. Try another log or attempt.':'Timer ends when the loading screen closes.');
+    const max=Math.max(1,...rows.map(r=>r[1]));
+    el('chart').replaceChildren();
+    for (const [name,ms] of rows) {
+      const line=document.createElement('div');
+      line.className='row';
+      const left=document.createElement('span'),bar=document.createElement('div'),right=document.createElement('span');
+      left.textContent=name;
+      right.textContent=nice(ms);
+      bar.className='track';
+      const fill=document.createElement('div');
+      fill.className='fill';
+      fill.style.width=100*ms/max+'%';
+      bar.append(fill);
+      line.append(left,bar,right);
+      el('chart').append(line);
+    }
+    el('report').hidden=false;
+    el('help').open=false;
+  }
+  async function read(file) {
+    if (!file) return;
+    const id=++serial;
+    el('report').hidden=true;
+    el('error').textContent='';
+    const oops=message=>{el('error').textContent=message; el('help').open=true;};
+    if (!/DebugLog.*\.txt$/i.test(file.name)) return oops('Choose a timestamped _DebugLog.txt file from the Logs folder.');
+    if (file.size>64*1024*1024) return oops('Please choose a single debug log up to 64 MiB.');
+    try {
+      const results=analyze(await file.text());
+      if (id!==serial) return;
+      if (!results.length) return oops('No recognized startup or connection events. Try the log from another visit.');
+      reports=results;
+      const list=el('attempt');
+      list.replaceChildren();
+      let best=reports.length-1;
+      reports.forEach((r,i)=>{
+        list.add(new Option('Attempt '+(i+1)+' · '+r.status,String(i)));
+        if (r.total!=null) best=i;
+      });
+      list.selectedIndex=best;
+      show();
+    } catch {
+      if (id===serial) oops('Could not read that log. Choose the original text file.');
+    }
+  }
+  el('attempt').onchange=show;
+  el('file').onchange=e=>{read(e.target.files[0]);e.target.value='';};
+  const zone=el('zone');
+  zone.ondragover=e=>{e.preventDefault();zone.classList.add('over');};
+  zone.ondragleave=()=>zone.classList.remove('over');
+  zone.ondrop=e=>{e.preventDefault();zone.classList.remove('over');read(e.dataTransfer.files[0]);};
+  el('copy').onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(el('plain').value);
+      el('feedback').textContent='Timings copied.';
+    } catch {
+      el('plain').select();
+      el('feedback').textContent='Text selected. Press Ctrl+C to copy.';
+    }
+  };
+  el('save').onclick=()=>{
+    const url=URL.createObjectURL(new Blob([el('plain').value+'\n'],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='YIA-Join-Report.txt';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+}
+</script>
+</body></html>

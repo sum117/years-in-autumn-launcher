@@ -1,0 +1,152 @@
+# Years in Autumn launcher
+
+A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
+
+[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-0.1.0-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-0.1.0-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
+
+**Preview 0.1.0** supports the Steam edition of **42.22.2**, game revision `3d39148846`. Read [validation and limits](#validation-and-limits) before using the preview.
+
+![Years in Autumn launcher with setup, tuned menu and normal game choices](docs/launcher.png)
+
+## First visit
+
+1. [Register in Discord](https://discord.gg/hCEdeJwNzq). Subscribe to the [Workshop collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868). Wait for Steam to finish downloading.
+2. Run Project Zomboid normally once. Close the game and keep Steam signed in. The launcher uses the game's Java runtime.
+3. Extract the **whole archive** to a separate folder outside Steam. Keep `YIA.jar` beside the executable. Use your regular account without administrator privileges.
+4. On Windows, open `YIA.exe`. On Linux, run `./YIA`. If prompted, select the folder that Steam opens under **Manage → Browse local files**.
+5. Choose **Set up and join**. Review the download prompt. The launcher verifies the game and packages, builds a separate local copy and tests it. Choose **Join YIA** on future visits.
+6. Sign in with your registered name **inside Project Zomboid**. Steam and the game handle authentication, downloads and server checks. Never enter a Steam password in a launcher.
+
+The first setup downloads about 37 MB of tools and optimization packages. Reserve at least 11 GB for the game copy, plus space for the Workshop collection, game caches and saves. Repair and upgrades need room for another copy while it is being verified.
+
+### Set game memory
+
+Open **Settings** and move **Game memory** in half-GiB steps. Choose **Save** to remember the limit. **Auto** recalculates it on every launch. With enough system RAM it selects the YIA minimum of **6 GiB**. On a smaller machine it picks a lower starting point and warns that joining may stall or fail. A manual setting can go up to approximately half the detected system RAM, with a 32 GiB ceiling. On a 16 GiB PC, start with **Auto** at 6 GiB. Check the [loading report](#if-loading-is-slow) before increasing it.
+
+For example, on a machine with 32 GiB of RAM you can choose **12 GiB**. The slider sets a Java heap limit. Higher limits leave less space for graphics, the operating system and other programs. Textures, Java’s native memory and mod caches can use additional RAM outside the heap. Zoom levels depend on your game and mod settings. [MiniDoraCat recommends 32 GB of system RAM for Standard](https://github.com/Minidoracat/MinidoracatJavaPatchFor42).
+
+![The memory slider set to 12 GiB, next to Auto and optional client settings](docs/settings.png)
+
+### Optional client mods
+
+1. Subscribe to [ZombieBuddy](https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853) and any compatible add-ons through Steam. Let downloads finish.
+2. Open **Settings**, enable **Load installed ZombieBuddy 2.3.4** and select **Save**. The launcher checks the installed JAR against its pinned digest and starts it after the three YIA agents. Leave this off if you do not use Java mods.
+3. Choose **Tuned menu**, open **Mods**, and enable ZombieBuddy, [Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) and any required dependencies. Apply the selection and restart the tuned client. Review any Java mod prompts yourself. Only approve code you trust. The launcher uses a separate home directory, so approvals may be requested again.
+4. Try a session before enabling more add-ons. If an update breaks loading, turn off the affected mods from **Tuned menu**, disable ZombieBuddy in **Settings** and check for a matching launcher release. An unsupported ZombieBuddy build stops that optional launch.
+
+Viewpoint may spend several minutes compiling shaders on a first visit, even after Lua finishes. Look for **Viewpoint: getting ready** in the game. The separate player folder keeps the shader cache across launches.
+
+In the tested build of [Viewpoint - Interface](https://steamcommunity.com/sharedfiles/filedetails/?id=3812616893), the Java add-on reported version 0.10.1 even though its metadata listed 0.14.0. It disabled itself with Viewpoint 0.1.7. The launcher shows a notice if that happens. Check for matching Workshop versions or leave this optional Interface add-on off. Viewpoint and ZombieBuddy can run without it.
+
+The game and server decide which mods can run after joining. Client add-ons can affect loading, frame times and what is drawn. YIA does not automatically enable, approve or distribute them.
+
+### Optional Steam shortcut
+
+You can open YIA directly. To show the launcher when you press **Play** in Steam, save your current launch options first. In **Project Zomboid → Properties → General → Launch Options**, use the line for your platform. Replace the example path with the absolute path to your extracted executable. Keep `%command%` as written.
+
+Windows example
+
+```text
+"C:\Games\YearsInAutumn\YIA.exe" --steam %command%
+```
+
+Linux example
+
+```text
+"/home/yourname/Games/YearsInAutumn/YIA" --steam %command%
+```
+
+Use Steam's normal launch choice. The launcher leaves Steam's settings alone. In this mode **Normal game** forwards Steam's original command. If a Steam sandbox cannot see the executable, restore your original launch options and run YIA directly.
+
+## What changes
+
+* The launcher builds a local client from your installed game, [xD3I's PZ Optimization](https://github.com/xD3I/PZ_Optimization), [MiniDoraCat's client patches](https://github.com/Minidoracat/MinidoracatJavaPatchFor42) and [ASM](https://asm.ow2.io/). The [package lock](https://github.com/sum117/years-in-autumn-launcher/blob/v0.1.0/resources/profiles/packages.lock) lists the exact release URLs, sizes and SHA-256 digests.
+* It applies MiniDoraCat **core and Standard**, the YIA bridge and PZ Optimization in that order. Ten shared classes are merged locally. Original model selection, object synchronization and Lua checksum behavior are preserved. Full Lua zombie writes keep orders from [Horde Master](https://steamcommunity.com/sharedfiles/filedetails/?id=3838749657) visible to the game.
+* The verification step compares 1,876 runtime files with the saved [reference](https://github.com/sum117/years-in-autumn-launcher/blob/v0.1.0/resources/profiles/reference.properties), checks the generated classes, loads all 19 Standard targets, and checks 66 effective settings with both frame-limit choices.
+* While the game loads, YIA avoids repeated item searches and resolves each nonempty Lua folder’s parent once. After the game resolves the installed files, up to three workers prepare the selected Lua scripts. One worker can also read ahead up to 64 MiB of item definitions. The game still reads the current files. The parser reuses small buffers and avoids creating one string for each line of a definition. Normal script execution, order, Workshop updates and checksums stay under game control. Eligible unmasked PNGs use the game's native decoder. Other formats use the original decoder.
+* Setup shows transfer and copy progress. During play the launcher reports engine stages, mod entries and counts of processed definitions and Lua files. The YIA banner sits behind the game's loading messages. Login, Workshop prompts and error handling remain in the game. The display fix keeps the view cone aligned when you enlarge a small game window.
+* Your saved FPS limit stays in effect unless you choose **Uncap FPS**. Uncapping can increase power use and temperatures. On the tested Linux Ryzen 9 9950X3D topology the game uses the cores sharing 96 MiB of L3 cache. Other layouts keep the system's CPU assignment.
+* To use the original FPS profile, clear **Use YIA loading and display fixes**, disable ZombieBuddy and select 8 GiB on a system with at least 30 GiB of usable RAM. This uses the original fixed heap and memory pre-touch. Other memory choices start smaller and allow the heap to grow.
+
+## Profiles, updates and rollback
+
+| Platform | Default data folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\YearsInAutumn` |
+| Linux | `$XDG_DATA_HOME/YearsInAutumn` or `~/.local/share/YearsInAutumn` |
+
+Use **Settings → Open folder** to find your files. On first launch the tuned profile can copy your existing version 8 `Zomboid/options.ini`. Later preferences and saves stay under `player`. Workshop content is shared through Steam. Your ordinary saves stay in their existing folder.
+
+* **Workshop update** — Let Steam finish, then rejoin. Follow any update prompts inside the game. If the server is still on a different revision, check Discord before trying again.
+* **Launcher update** — Close the game and launcher. Keep your current release, then extract the new release into a new folder. Start the new executable and approve setup if its build inputs changed. Each recipe has its own client directory. A new build becomes active after verification succeeds.
+* **Game update** — A different game JAR stops tuned launch. Use **Normal game** or install a launcher built for the new version. After a Steam repair that changes other assets, choose **Settings → Repair**.
+* **Verification or repair** — **Verify** checks the local copy. **Repair** rebuilds it with the locked packages and replaces the current copy for that recipe. If a cached package has an incorrect hash, remove that file from `packages` and retry. Never substitute a different build or edit the expected hashes to clear an error.
+* **Rollback** — Turn off **Use YIA loading and display fixes** in Settings or reopen your previous launcher with its matching game version. For regular Steam play, select **Normal game** and restore any launch options you changed. Back up `player` before deleting launcher data. You can remove old generated copies under `clients` while the game and launcher are closed. A reinstall can rebuild them.
+
+### If loading is slow
+
+**Using the regular Steam game?** [Download YIA Join Tools](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-Join-Tools.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.1.0/diagnostics/README.md) and review the output before sharing.
+
+Choose **Settings → Open folder** and look for `join-times.txt` after trying **Join YIA**. It records elapsed milliseconds from your launch request. It includes setup time if you needed a new build. The last connection timer starts when the game begins a login attempt and ends when its loading screen closes. A closed loading screen can precede a responsive world.
+
+* **Startup Lua** covers the initial shared and client scripts before the main menu.
+* **Checking Workshop items** and **Updating Workshop items** depend on Steam and the server’s current versions.
+* **Reloading Lua** covers several jobs. Look under **Measured intervals** for the total server mod reload time and its individual steps. The report calculates each duration only when it sees both events. Indented times are already included in the corresponding stage. If a step is still running, use the timeline and the latest sample to see how long it has been waiting. **Server definitions** and **Server Lua** count files processed. Counts can include game files. They are independent of the number of Workshop items.
+* **Verifying Lua files** and **Streaming the map** are separate from the Lua loader.
+
+The last section samples the computer every two seconds during loading, for up to an hour. During a long wait the launcher refreshes the file roughly every 16 seconds. A dash in a sample means the reading was unavailable. Compare changes during the longest gap in the timeline.
+
+* **Peak texture pipeline memory** is the highest value reported by MiniDoraCat during loading, when available. It measures a specific texture allocation counter. Total RAM and GPU memory use can differ.
+* **Both platforms** show the heap limit, installed or usable RAM, available system RAM and cumulative CPU time across all game threads. If the CPU time climbs by 2,000 ms in a two-second interval, that averages one full CPU core.
+* **Windows** adds system-wide memory commitment as a percentage of the commit limit, memory pages read and written per second, disk read throughput in KiB/s and average disk read time in microseconds. High commitment alone cannot tell you if the game is waiting for memory. Look for sustained low available RAM alongside paging and slow reads. Other programs contribute to these readings.
+* **Linux** adds cumulative KiB read by the game from storage and the system’s cumulative time in milliseconds with one or more tasks waiting for I/O. Compare two samples to see how much those counters changed.
+
+The launcher keeps the report on your PC and never uploads it. It uses fixed labels, timings, counts and numeric measurements. It leaves out log lines, account names, passwords, machine names, paths and server addresses. For help, share the report if you wish, together with the platform, the screen that took longest, whether your Workshop library is on an SSD or a hard drive and whether the visit followed an install or update. Keep raw game logs private.
+
+### Troubleshooting
+
+* **Missing game** — Select Steam's game folder, including its bundled runtime. A folder picker on Linux uses Zenity or KDialog if available. You can always specify `--game`.
+* **Linux permissions** — Extract on a filesystem that permits execution. Use `chmod +x YIA` if the executable bit was lost.
+* **Steam server query fails** — Check Steam is online and use Discord for server status. You can open **Tuned menu** and use the game's server browser.
+* **Startup error** — Check `player/console.txt` or the verification error file named by the launcher. Remove usernames, account IDs, network details and paths before sharing an excerpt. Keep generated game files and logs private.
+
+## Validation and limits
+
+See [what we tested](docs/verification.md) for setup, loading, frame times, visibility and the differences between platforms.
+
+Linux x64 is the primary test platform. Windows x64 is a preview. Native Windows gameplay, live Steam server joins and every Workshop update remain unverified. The launcher uses experimental optimizer features. FPS depends on the machine, graphics settings, camera and scene. The upstream benchmarks use different conditions.
+
+The visibility checks cover a defined set of camera returns, character draws and Horde Master orders. The launcher cannot force a server to materialize zombies or change server-side player safety. Some sessions have shown a game object synchronization error on both the original and tuned clients. Report reproducible issues with the launcher version, game version and steps.
+
+## Build from source
+
+Use Python 3.10+, a full JDK 17, Go 1.23+ and LLVM windres with Clang or MinGW-w64 windres on a 64-bit Linux build host. The build downloads two hash-checked ASM JARs from Maven Central into `.cache`. The game, its mods and the optimizer packages are unnecessary for building the launcher.
+
+```sh
+git clone https://github.com/sum117/years-in-autumn-launcher.git
+cd years-in-autumn-launcher
+python3 scripts/build.py --test
+python3 scripts/package.py --offline
+```
+
+Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.1.0-windows-x64.zip -Algorithm SHA256` with the Windows entry.
+
+The diagnostic tools have separate tests with synthetic data. Run `node tests/JoinReportTest.cjs` in Node.js 18+ and `pwsh -NoProfile -File tests/JoinSamplerTest.ps1` in PowerShell 7. The sampler uses simulated counters in these tests.
+
+### Command line
+
+```sh
+./YIA --game "/path/to/ProjectZomboid" --prepare
+./YIA --verify
+./YIA --menu
+./YIA --join
+./YIA --normal
+```
+
+Substitute `YIA.exe` on Windows. Use `--game` on each command if detection fails. `--prepare` authorizes package downloads and a local rebuild. `--offline --prepare` requires all four files in the data folder's `packages` directory and verifies them again. Command-line play needs a prepared client. `--data` selects a separate data folder. Command-line play reads your saved settings. Use `--reference` to disable the extra loading and display changes and optional ZombieBuddy agent, and request the 8 GiB profile within the RAM limit. Use `--uncapped` to remove the game frame limit.
+
+## Credits and license
+
+Thanks to xD3I, MiniDoraCat, the YIA community and the Workshop authors. [Storm's join timeline](https://github.com/guspuffygit/project-zomboid-storm/blob/main/docs/launcher.md#join-timeline) and [OneLife's setup guide](https://onelifepz.com/guides/alternative-launcher-and-ram) informed the design. See [credits and terms](CREDITS.md) for upstream releases, artwork, fonts and acknowledgments.
+
+Original launcher code is [MIT licensed](LICENSE). The two game launcher downloads contain the launcher, its artwork, notices and documentation. Obtain Project Zomboid through Steam and keep your locally assembled client private.

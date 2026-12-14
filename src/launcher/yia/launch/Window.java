@@ -1,0 +1,271 @@
+package yia.launch;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.net.URI;
+import java.nio.file.*;
+import java.util.concurrent.atomic.AtomicReference;
+import static yia.launch.Theme.*;
+import static yia.launch.Fileset.*;
+
+final class Window {
+    private final Theme theme;
+    private final JFrame frame = new JFrame("Years in Autumn");
+    private final JLabel title, description, profile;
+    private final JButton join, menu, normal, options;
+    private final JProgressBar meter = new JProgressBar(0,1000);
+    private final Main.Options launch;
+    private final Path app;
+    private final AtomicReference<Message> pending = new AtomicReference<>();
+    private boolean busy;
+    private Preferences preferences;
+
+    private record Message(String phase, String details, long done, long total) {}
+
+    static void open(Main.Options args, Path app) {
+        try {
+            var window = new Window(args,app);
+            window.frame.setVisible(true);
+            window.join.requestFocusInWindow();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(null, Main.explain(e), "Years in Autumn", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    Window(Main.Options args, Path app) throws Exception {
+        this.app=app;
+        this.launch=args;
+        theme=new Theme();
+        preferences=Preferences.load(args);
+
+        frame.setIconImage(theme.icon);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) {
+                if (busy) frame.setState(Frame.ICONIFIED);
+                else frame.dispose();
+            }
+        });
+        var root=panel(new BorderLayout());
+        root.add(theme.banner(),BorderLayout.CENTER);
+
+        var bottom=panel(new BorderLayout(0,14));
+        bottom.setBorder(new EmptyBorder(8,32,19,32));
+        profile=theme.label("",17,ACCENT);
+        title=theme.label("",34,TEXT);
+        description=theme.label("",19,MUTED);
+        var summary=panel(new BorderLayout(18,2));
+        var info=panel(new GridLayout(0,1));
+        info.add(profile);
+        summary.add(info,BorderLayout.NORTH);
+        summary.add(title,BorderLayout.CENTER);
+        summary.add(description,BorderLayout.SOUTH);
+        options=theme.button("Settings",false,this::settings);
+        var settingsRow=panel(new GridBagLayout());
+        settingsRow.add(options);
+        summary.add(settingsRow,BorderLayout.EAST);
+        bottom.add(summary,BorderLayout.NORTH);
+
+        join=theme.button("Join YIA",true,() -> start("join"));
+        menu=theme.button("Tuned menu",false,() -> start("menu"));
+        normal=theme.button("Normal game",false,this::normal);
+        join.setToolTipText("Connect to " + Profile.SERVER + " through the game's own Steam login");
+        menu.setToolTipText("Start the same tuned client at the main menu");
+        normal.setToolTipText("Use your usual Project Zomboid installation and profile");
+        var middle=panel(new BorderLayout(0,13));
+        meter.setBorder(null);
+        meter.setBorderPainted(false);
+        meter.setPreferredSize(new Dimension(100,5));
+        meter.setBackground(HOVER);
+        meter.setForeground(GOLD);
+        meter.getAccessibleContext().setAccessibleName("Current step");
+        middle.add(meter,BorderLayout.NORTH);
+        var actions=panel(new GridLayout(1,3,12,0));
+        actions.add(join);
+        actions.add(menu);
+        actions.add(normal);
+        middle.add(actions,BorderLayout.CENTER);
+        bottom.add(middle,BorderLayout.CENTER);
+
+        var links=panel(new FlowLayout(FlowLayout.LEADING,0,0));
+        links.add(theme.link("Workshop collection",() -> browse(Main.COLLECTION)));
+        links.add(Box.createHorizontalStrut(24));
+        links.add(theme.link("Discord registration",() -> browse(Profile.COMMUNITY)));
+        var footer=panel(new BorderLayout());
+        footer.add(links,BorderLayout.WEST);
+        footer.add(theme.link("Source & help",() -> browse(Profile.SOURCE)),BorderLayout.EAST);
+        bottom.add(footer,BorderLayout.SOUTH);
+        root.add(bottom,BorderLayout.SOUTH);
+        frame.setContentPane(root);
+
+        GraphicsConfiguration gc=frame.getGraphicsConfiguration();
+        var work=gc.getBounds();
+        var insets=Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        int availW=work.width-insets.left-insets.right, availH=work.height-insets.top-insets.bottom;
+        frame.setMinimumSize(new Dimension(Math.min(availW,680),Math.min(availH,456)));
+        frame.setSize(Math.min(availW-16,924),Math.min(availH-48,590));
+        frame.setLocationRelativeTo(null);
+        ready();
+        // Coalesce high-frequency copy and download events on the display thread.
+        var timer = new Timer(100, e -> {
+            Message m=pending.getAndSet(null);
+            if (m!=null && busy) render(m);
+        });
+        timer.start();
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) { timer.stop(); }
+        });
+    }
+
+    private Install installer() throws IOException {
+        return new Install(launch.game(),launch.data(),app,
+                (phase,details,done,total)->pending.set(new Message(phase,details,done,total)));
+    }
+
+    private void ready() {
+        busy=false;
+        for (JButton button : new JButton[]{join,menu,normal,options}) button.setEnabled(true);
+        meter.setValue(0);
+        description.setToolTipText(null);
+        var heap=preferences.heap();
+        profile.setText("BUILD " + Profile.BUILD + "     /     " + heap.label() + " FOR JAVA     /     " +
+                (preferences.unlimited() ? "UNCAPPED" : "SAVED FPS LIMIT"));
+        try {
+            Path current=installer().current();
+            boolean installed=current!=null && Files.isDirectory(current,LinkOption.NOFOLLOW_LINKS);
+            join.setText(installed ? "Join YIA" : "Set up and join");
+            title.setText(installed ? "Ready to play" : "Welcome to Years in Autumn");
+            description.setText(installed ? "Sign in with your registered name. Steam handles mod updates."
+                    : "Register on Discord and subscribe to the Workshop collection.");
+            if (heap.limit() < GameMemory.TARGET) {
+                title.setText("Below YIA’s memory target");
+                description.setText("YIA needs 6 GiB for Java. Check Settings before joining.");
+            } else if (!Main.recommended(Main.memory())) {
+                title.setText("Normal play recommended");
+                description.setText("MiniDoraCat Standard recommends 32 GB of system memory.");
+            }
+        } catch (IOException failure) {
+            title.setText("Check your client");
+            description.setText("Use Settings to repair your copy or play normally through Steam.");
+        }
+    }
+
+    private void render(Message m) {
+        title.setText(m.phase);
+        String amount=m.total>0 ? String.format(java.util.Locale.ROOT, "  ·  %.1f / %.1f MB",m.done/1e6,m.total/1e6) : "";
+        description.setText(m.details+amount);
+        description.setToolTipText(m.details+amount);
+        meter.setValue(m.total>0 ? (int)Math.min(1000,m.done*1000/m.total) : 0);
+    }
+
+    private void error(String message) {
+        var area=new JTextArea(message,0,44);
+        area.setWrapStyleWord(true);
+        area.setLineWrap(true);
+        area.setEditable(false);
+        area.setOpaque(false);
+        JOptionPane.showMessageDialog(frame,area,"Years in Autumn",JOptionPane.ERROR_MESSAGE);
+    }
+
+    private void normal() {
+        if (Boolean.getBoolean("yia.bootstrap")) {
+            frame.dispose();
+            System.exit(Main.NORMAL);
+        }
+        browse("steam://rungameid/108600");
+    }
+
+    private void browse(String url) {
+        try {
+            if (Profile.WINDOWS) Desktop.getDesktop().browse(URI.create(url));
+            else new ProcessBuilder("xdg-open",url).start();
+        } catch (Exception problem) {
+            error("Open this link in your browser\n"+url);
+        }
+    }
+
+    private void settings() {
+        var settings=new Settings(frame,theme,preferences,()->browse(ZombieBuddy.WORKSHOP));
+        var result=settings.show();
+        if (result==Settings.Action.SAVE) {
+            try {
+                var next=settings.selection();
+                next.write(launch.data());
+                preferences=next;
+                ready();
+            } catch (IOException e) { error(Main.explain(e)); }
+        } else if (result==Settings.Action.VERIFY) start("verify");
+        else if (result==Settings.Action.REPAIR) start("repair");
+        else if (result==Settings.Action.FOLDER) {
+            try {
+                directory(launch.data());
+                if (Profile.WINDOWS) Desktop.getDesktop().open(launch.data().toFile());
+                else new ProcessBuilder("xdg-open",launch.data().toString()).start();
+            } catch (Exception e) {error(Main.explain(e));}
+        }
+    }
+
+    private void start(String mode) {
+        if (busy) return;
+        long start=System.nanoTime();
+        boolean prepare;
+        try {
+            Path active=mode.equals("repair") ? null : installer().current();
+            prepare=!mode.equals("verify") && (active==null || !Files.isDirectory(active,LinkOption.NOFOLLOW_LINKS));
+        } catch (IOException failure) {error(Main.explain(failure));return;}
+        var heap=preferences.heap();
+        if (mode.equals("join") || mode.equals("menu")) {
+            String warning=(!Main.recommended(Main.memory()) ?
+                    "MiniDoraCat Standard recommends 32 GB of system RAM.\n" : "") +
+                    (heap.limit()<GameMemory.TARGET ? "Below YIA’s 6 GiB target, the game may stall or crash.\n" : "");
+            if (!warning.isEmpty() && JOptionPane.showConfirmDialog(frame,
+                    warning+"Continue with "+heap.label()+" for Java?", "Check available memory",
+                    JOptionPane.OK_CANCEL_OPTION,JOptionPane.WARNING_MESSAGE)!=JOptionPane.OK_OPTION) return;
+        }
+        if (prepare) {
+            String question = (launch.offline() ? "Use packages already in your YIA folder." :
+                    "Download verified copies of PZ Optimization, MiniDoraCat and ASM\nfrom their GitHub releases and Maven Central (about 37 MB).") +
+                    "\n\nBuild a separate client from your installed game. Allow about 11 GB\nof free space. Steam manages Workshop downloads separately.\n\n"+
+                    "By continuing, you choose to use these third-party packages.\n"+
+                    "See Source & help for the exact versions and terms.";
+            if (JOptionPane.showConfirmDialog(frame,question,"Prepare the tuned client",JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION) return;
+        }
+        pending.set(null);
+        busy=true;
+        for (JButton b : new JButton[]{join,menu,normal,options}) b.setEnabled(false);
+        render(new Message("Checking the installation","Preparing your local profile",0,-1));
+        new Thread(() -> {
+            String error=null;
+            boolean disabled=false;
+            try (var session=new Session(installer())) {
+                switch(mode) {
+                    case "repair" -> session.install.setup(!launch.offline());
+                    case "verify" -> session.verify(preferences);
+                    default -> {
+                        int result=session.play(prepare,!launch.offline(),mode.equals("join"),preferences,start);
+                        disabled=session.viewInterfaceOff;
+                        require(result==0,"Project Zomboid closed with code "+result+". Check player/console.txt in the YIA folder.");
+                    }
+                }
+            } catch (Exception problem) { error=Main.explain(problem); }
+            String failed=error;
+            boolean interfaceOff=disabled;
+            SwingUtilities.invokeLater(() -> {
+                ready();
+                frame.setState(Frame.NORMAL);
+                if (failed!=null) error(failed);
+                else if (interfaceOff) {
+                    title.setText("ViewpointUI turned itself off");
+                    description.setText("Update both mods or disable the Interface add-on in Mods.");
+                } else if (mode.equals("verify") || mode.equals("repair")) {
+                    title.setText("Client verified");
+                    description.setText("All reference files, Java agents and game settings passed.");
+                }
+            });
+        },"YIA launcher").start();
+    }
+}

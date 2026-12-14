@@ -1,0 +1,7 @@
+# Java 25. Keep the large-pack heap and allow generated code more space.
+-Xms8g
+-Xmx8g
+-XX:+AlwaysPreTouch
+-XX:+UseG1GC
+-XX:ReservedCodeCacheSize=512m
+-XX:SweeperThreshold=50
