@@ -15,6 +15,8 @@ final class LoadingStats implements AutoCloseable {
     private final StringBuilder rows=new StringBuilder();
     private final Memory memory=new Memory();
     private final int summaryAt;
+    private final GameMemory heap;
+    private final Preferences settings;
     private final Process game;
     private final Path app;
     private final long start;
@@ -23,13 +25,21 @@ final class LoadingStats implements AutoCloseable {
     private volatile boolean closed;
     private volatile Process helper;
 
-    LoadingStats(Process game,Path app,long start,GameMemory heap) {
+    LoadingStats(Process game,Path app,long start,GameMemory heap,Preferences settings) {
+        this(game,app,start,heap,settings,false);
+    }
+
+    private LoadingStats(Process game,Path app,long start,GameMemory heap,Preferences settings,boolean resumed) {
+        this.heap=heap;
+        this.settings=settings;
         this.game=game;
         this.app=app;
         this.start=start;
+        rows.append(configuration(settings));
         rows.append("\nGame heap limit (MiB) = ").append(heap.limit());
         long total=Main.memory();
         if (total>0) rows.append("\nSystem RAM (MiB) = ").append(total>>20);
+        if (resumed) rows.append("\nNew samples for this connection. CPU and peak memory still count from game launch.");
         summaryAt=rows.length();
         rows.append("\nLoading samples every 2 s. Missing readings are marked with a dash.\n")
                 .append("Game CPU is cumulative across all threads. Available RAM is system-wide.\n");
@@ -42,6 +52,26 @@ final class LoadingStats implements AutoCloseable {
         }
         worker=new Thread(this::collect,"YIA loading statistics");
         worker.setDaemon(true);
+    }
+
+    static String configuration(Preferences settings) {
+        String version=LoadingStats.class.getPackage().getImplementationVersion();
+        if (version==null || !version.matches("[0-9]+[.][0-9]+[.][0-9]+")) version="development";
+        return "\nLauncher version = "+version+
+                "\nPlatform = "+(Profile.WINDOWS ? "Windows" : "Linux")+
+                "\nGame memory selection = "+(settings.memory()==0 ? "Auto" : "Manual")+
+                "\nYIA loading and display fixes = "+(settings.fast() ? "on" : "off")+
+                "\nZombieBuddy requested = "+(settings.buddy() ? "yes" : "no")+
+                "\nFrame limit selection = "+(settings.unlimited() ? "Uncapped" : "Saved");
+    }
+
+    // Loading stops at world entry. Rejoining from the same game needs a
+    // fresh sample window without a helper running throughout gameplay.
+    LoadingStats onConnection() {
+        if (!closed && worker.isAlive()) return this;
+        var next=new LoadingStats(game,app,start,heap,settings,true);
+        next.start(snapshot);
+        return next;
     }
 
     void start(Runnable snapshot) {

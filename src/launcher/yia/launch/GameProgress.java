@@ -125,6 +125,7 @@ final class GameProgress {
     }
 
     private void newAttempt() {
+        if (!closed && samples!=null) samples=samples.onConnection();
         durations.retry();
         modCount = workshopChecks = 0;
         repeated.clear();

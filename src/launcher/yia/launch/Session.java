@@ -78,7 +78,7 @@ final class Session implements AutoCloseable {
         install.progress.stage("Starting Project Zomboid", "Steam  ·  " + heap.label() + " game memory limit");
         var child = Profile.process(command, install.steam, game).start();
         try {
-            events.launched(new LoadingStats(child,install.app,start,heap));
+            events.launched(new LoadingStats(child,install.app,start,heap,options));
             events.read(child.getInputStream());
         } finally {
             child.waitFor();

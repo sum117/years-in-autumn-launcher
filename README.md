@@ -103,6 +103,8 @@ While the game loads, the launcher shows elapsed time from the launch request. A
 
 Choose **Settings → Open folder** and look for `join-times.txt` after trying **Join YIA**. It records elapsed milliseconds from your launch request. It includes setup time if you needed a new build. The last connection timer starts when the game begins a login attempt and ends when its loading screen closes. A closed loading screen can precede a responsive world.
 
+The report identifies the launcher version, platform, memory selection, loading fixes, frame limit choice and whether you asked to load ZombieBuddy. Use these to compare two launches. A requested add-on can still disable itself during startup.
+
 * **Game process to menu** excludes the launcher's own setup and file checks. **Startup Lua** covers the initial shared and client scripts before the menu.
 * **Startup mod entries** counts mod loads before the first menu. **Distinct mod names seen at startup and during login** counts exact matches, once per name, on the latest attempt. The report saves only counts. A few shared dependencies can be normal. If you see hundreds of matches, check [your startup preset](#avoid-loading-the-server-pack-twice). A match alone tells you nothing about the time spent on that mod. The launcher omits the comparison if it cannot read complete names.
 * **Checking Workshop items** and **Updating Workshop items** depend on Steam and the server’s current versions.
@@ -111,6 +113,8 @@ Choose **Settings → Open folder** and look for `join-times.txt` after trying *
 * **World loading** breaks out the time before the map scan, Lua checksum, map zones, nearby streaming, world events and final asset wait when the game reports those stages. **Waiting for assets** means the game has reached its last asset wait. It can still be processing textures and models.
 
 The last section samples the computer every two seconds during loading, for up to an hour. During a long wait the launcher refreshes the file roughly every 16 seconds. A dash in a sample means the reading was unavailable. Compare changes during the longest gap in the timeline.
+
+Sampling stops when the loading screen closes. If you connect again in the same game, the launcher starts a fresh set of samples. The timestamps still count from launch. Game CPU time and the operating system's memory peak cover the entire game process, including any earlier visits. For a clean comparison, fully close the game between runs.
 
 * **Peak texture pipeline memory** is the highest value reported by MiniDoraCat during loading, when available. It measures a specific texture allocation counter. Total RAM and GPU memory use can differ.
 * **Game peak resident memory** covers the whole game process, including native memory outside the Java heap. `Game_peak_MiB` tracks the highest value the operating system has reported so far. The launcher reads the game's [peak working set on Windows](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters) or [VmHWM on Linux](https://docs.kernel.org/filesystems/proc.html) when available. Shared pages can count toward this number. Windows requires the packaged executable for this reading.

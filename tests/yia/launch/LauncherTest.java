@@ -23,6 +23,10 @@ public final class LauncherTest {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length==1 && args[0].equals("--sample")) {
+            System.in.read();
+            return;
+        }
         Path root = Files.createTempDirectory("YIA test ç ");
         try {
             paths(root);
@@ -249,30 +253,60 @@ public final class LauncherTest {
         assert LoadingStats.proc(fixture,"some ")==6789;
         assert LoadingStats.proc(fixture,"missing")==-1;
         assert LoadingStats.proc(root.resolve("missing"),"x")==-1;
-        if (!Profile.WINDOWS) {
-            long start=System.nanoTime();
-            var child=new ProcessBuilder("/bin/cat").start();
-            try (var stats=new LoadingStats(child,root.resolve("YIA.jar"),start,GameMemory.choose(16L<<30,0))) {
-                var report=root.resolve("loading.txt");
-                var timeline=new GameProgress(QUIET,true,start,report);
-                timeline.launched(stats);
-                long end=start+5_000_000_000L;
-                while (!Files.isRegularFile(report) && System.nanoTime()<end) Thread.sleep(10);
-                String first=Files.readString(report);
-                assert first.contains("Game process started") && first.lines().anyMatch(s->s.matches("[0-9]+ .*"));
-                timeline.line("LOG  : General      f:0> STATE: exit zombie.gameStates.GameLoadingState");
-                timeline.closed();
-                String text=Files.readString(report);
-                assert text.contains("Status = Loading screen closed");
-                assert text.contains("Game heap limit (MiB) = 6144");
-                assert text.lines().anyMatch(s->s.matches("[0-9]+( ([0-9]+|-)){5}"));
-                assert text.contains("Game_peak_MiB");
-                if (LoadingStats.proc(Path.of("/proc",Long.toString(child.pid()),"status"),"VmHWM:")>=0)
-                    assert text.contains("Game peak resident memory (MiB) = ");
-                assert !text.contains(root.toString()) && !text.contains("cat");
-            } finally {
-                child.destroyForcibly().waitFor();
-            }
+        var auto=new Preferences(0,false,true,false);
+        String defaultPlan=LoadingStats.configuration(auto);
+        assert defaultPlan.contains("Game memory selection = Auto");
+        assert defaultPlan.contains("YIA loading and display fixes = on");
+        assert defaultPlan.contains("ZombieBuddy requested = no");
+        assert defaultPlan.contains("Frame limit selection = Saved");
+        String custom=LoadingStats.configuration(new Preferences(12288,true,false,true));
+        assert custom.contains("Game memory selection = Manual");
+        assert custom.contains("YIA loading and display fixes = off");
+        assert custom.contains("ZombieBuddy requested = yes");
+        assert custom.contains("Frame limit selection = Uncapped");
+        sampleConnections(root,auto,defaultPlan);
+    }
+
+    private static void sampleConnections(Path root,Preferences auto,String defaultPlan) throws Exception {
+        String sample="[0-9]+( ([0-9]+|-)){"+(Profile.WINDOWS ? 8 : 5)+"}";
+        String javaExe=Path.of(System.getProperty("java.home"),"bin",Profile.WINDOWS ? "java.exe" : "java").toString();
+        var child=new ProcessBuilder(javaExe,"-Xmx32m","-XX:ActiveProcessorCount=1","-cp",
+                System.getProperty("java.class.path"),LauncherTest.class.getName(),"--sample").start();
+        long start=System.nanoTime();
+        try (var stats=new LoadingStats(child,root.resolve("YIA.jar"),start,GameMemory.choose(16L<<30,0),auto)) {
+            var report=root.resolve("loading.txt");
+            var timeline=new GameProgress(QUIET,true,start,report);
+            timeline.launched(stats);
+            long end=start+5_000_000_000L;
+            while (!Files.isRegularFile(report) && System.nanoTime()<end) Thread.sleep(10);
+            String first=Files.readString(report);
+            assert first.contains(defaultPlan) && !first.contains("New samples for this connection");
+            assert stats.onConnection()==stats;
+            assert first.contains("Game process started") && first.lines().anyMatch(s->s.matches(sample));
+            String exit="LOG  : General      f:0> STATE: exit zombie.gameStates.GameLoadingState";
+            timeline.line(exit);
+            long retry=java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);
+            timeline.line("LOG  : Lua          f:0> UDPConnecting private-name");
+            timeline.line("LOG  : General      f:0> ConnectToServerState: Start");
+            long due=System.nanoTime()+5_000_000_000L;
+            while (!Files.readString(report).contains("New samples for this connection") && System.nanoTime()<due)
+                Thread.sleep(10);
+            timeline.line(exit);
+            timeline.closed();
+            String text=Files.readString(report);
+            assert text.contains("Status = Loading screen closed");
+            assert text.contains("New samples for this connection");
+            assert !text.contains("private-name");
+            assert text.contains("Game heap limit (MiB) = 6144");
+            assert text.lines().filter(s->s.matches(sample))
+                    .allMatch(s->Long.parseLong(s.split(" ")[0])>=retry);
+            assert text.lines().anyMatch(s->s.matches(sample));
+            assert text.contains("Game_peak_MiB");
+            if (!Profile.WINDOWS && LoadingStats.proc(Path.of("/proc",Long.toString(child.pid()),"status"),"VmHWM:")>=0)
+                assert text.contains("Game peak resident memory (MiB) = ");
+            assert !text.contains(root.toString()) && !text.contains("--sample");
+        } finally {
+            child.destroyForcibly().waitFor();
         }
     }
 
