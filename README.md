@@ -2,7 +2,7 @@
 
 A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
 
-The live loading clock, extra timing rows and repeated mod count are available in the current source build. The 0.1.0 downloads below predate those changes.
+The live loading clock, memory peaks, extra timing rows and repeated mod count are available in the current source build. The 0.1.0 downloads below predate those changes.
 
 [Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-0.1.0-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-0.1.0-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
 
@@ -113,6 +113,8 @@ Choose **Settings → Open folder** and look for `join-times.txt` after trying *
 The last section samples the computer every two seconds during loading, for up to an hour. During a long wait the launcher refreshes the file roughly every 16 seconds. A dash in a sample means the reading was unavailable. Compare changes during the longest gap in the timeline.
 
 * **Peak texture pipeline memory** is the highest value reported by MiniDoraCat during loading, when available. It measures a specific texture allocation counter. Total RAM and GPU memory use can differ.
+* **Game peak resident memory** covers the whole game process, including native memory outside the Java heap. `Game_peak_MiB` tracks the highest value the operating system has reported so far. The launcher reads the game's [peak working set on Windows](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters) or [VmHWM on Linux](https://docs.kernel.org/filesystems/proc.html) when available. Shared pages can count toward this number. Windows requires the packaged executable for this reading.
+* **Lowest sampled available RAM** reports how much memory the whole PC had left at its lowest reading, and when that happened. Look up that time in the loading timeline. The game’s peak and the system’s lowest reading can happen at different times.
 * **Both platforms** show the heap limit, installed or usable RAM, available system RAM and cumulative CPU time across all game threads. If the CPU time climbs by 2,000 ms in a two-second interval, that averages one full CPU core.
 * **Windows** adds system-wide memory commitment as a percentage of the commit limit, memory pages read and written per second, disk read throughput in KiB/s and average disk read time in microseconds. High commitment alone cannot tell you if the game is waiting for memory. Look for sustained low available RAM alongside paging and slow reads. Other programs contribute to these readings.
 * **Linux** adds cumulative KiB read by the game from storage and the system’s cumulative time in milliseconds with one or more tasks waiting for I/O. Compare two samples to see how much those counters changed.

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -33,12 +35,76 @@ func commitPercent() string {
 	return fmt.Sprint(int64(math.Round(float64(info.used) * 100 / float64(info.limit))))
 }
 
-// Serve one aggregate reading per launcher request. No process enumeration,
-// machine names, volume names, application paths, or administrator rights.
+// Query only the launched game's working set peak. The handle grants no
+// access to the contents of the process. Keep it for the same game lifetime.
+func openGame(pid string) syscall.Handle {
+	n, err := strconv.ParseUint(pid, 10, 32)
+	if err != nil || n == 0 {
+		return 0
+	}
+	const queryLimitedInformation = 0x1000
+	h, err := syscall.OpenProcess(queryLimitedInformation, false, uint32(n))
+	if err != nil {
+		return 0
+	}
+	return h
+}
+
+var memoryInfo = syscall.NewLazyDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
+
+func peakMiB(h syscall.Handle) string {
+	if h == 0 || memoryInfo.Find() != nil {
+		return "-"
+	}
+	// PROCESS_MEMORY_COUNTERS on x64. Sizes are bytes.
+	var info struct {
+		size, pageFaults uint32
+		peak, working    uintptr
+		_                [6]uintptr
+	}
+	info.size = uint32(unsafe.Sizeof(info))
+	ok, _, _ := memoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&info)), uintptr(info.size))
+	if ok == 0 || info.peak == 0 || info.peak < info.working {
+		return "-"
+	}
+	return fmt.Sprint(info.peak >> 20)
+}
+
+// Serve one aggregate reading per launcher request, even when Windows
+// performance counters are unavailable. No process enumeration or paths.
 func loadingCounters(in io.Reader, out io.Writer) {
+	pid := os.Getenv("YIA_GAME_COUNTER_PID")
+	game := openGame(pid)
+	if game != 0 {
+		defer syscall.CloseHandle(game)
+	}
+	sample, closeQuery := systemCounters()
+	defer closeQuery()
+	var request [1]byte
+	for {
+		if _, err := io.ReadFull(in, request[:]); err != nil || request[0] != '?' {
+			return
+		}
+		fields := sample()
+		if fields[0] == "-" {
+			fields[0] = commitPercent()
+		}
+		line := strings.Join(fields[:], " ")
+		if pid != "" {
+			line += " " + peakMiB(game)
+		}
+		if _, err := fmt.Fprintln(out, line); err != nil {
+			return
+		}
+	}
+}
+
+func systemCounters() (func() [5]string, func()) {
+	unavailable := func() [5]string { return [5]string{"-", "-", "-", "-", "-"} }
+	noop := func() {}
 	root := os.Getenv("SystemRoot")
 	if !filepath.IsAbs(root) {
-		return
+		return unavailable, noop
 	}
 	pdh := syscall.NewLazyDLL(filepath.Join(root, "System32", "pdh.dll"))
 	open := pdh.NewProc("PdhOpenQueryW")
@@ -48,14 +114,13 @@ func loadingCounters(in io.Reader, out io.Writer) {
 	value := pdh.NewProc("PdhGetFormattedCounterValue")
 	for _, p := range []*syscall.LazyProc{open, closeQuery, add, collect, value} {
 		if p.Find() != nil {
-			return
+			return unavailable, noop
 		}
 	}
 	var q uintptr
 	if status, _, _ := open.Call(0, 0, uintptr(unsafe.Pointer(&q))); status != 0 {
-		return
+		return unavailable, noop
 	}
-	defer closeQuery.Call(q)
 	counters := []struct {
 		path   string
 		factor float64
@@ -77,11 +142,7 @@ func loadingCounters(in io.Reader, out io.Writer) {
 	}
 	const asDouble = 0x00000200
 	const noCap = 0x00008000
-	var request [1]byte
-	for {
-		if _, err := io.ReadFull(in, request[:]); err != nil || request[0] != '?' {
-			return
-		}
+	return func() [5]string {
 		status, _, _ := collect.Call(q)
 		fields := [5]string{"-", "-", "-", "-", "-"}
 		for i, c := range counters {
@@ -100,11 +161,6 @@ func loadingCounters(in io.Reader, out io.Writer) {
 				fields[i] = fmt.Sprint(int64(math.Round(n)))
 			}
 		}
-		if fields[0] == "-" {
-			fields[0] = commitPercent()
-		}
-		if _, err := fmt.Fprintln(out, fields[0], fields[1], fields[2], fields[3], fields[4]); err != nil {
-			return
-		}
-	}
+		return fields
+	}, func() { closeQuery.Call(q) }
 }

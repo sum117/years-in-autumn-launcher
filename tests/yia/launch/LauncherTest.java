@@ -220,14 +220,31 @@ public final class LauncherTest {
     }
 
     private static void statistics(Path root) throws Exception {
-        assert LoadingStats.counters("79 13 33 49329 1014").equals("79 13 33 49329 1014");
-        assert LoadingStats.counters("2 - - 1 -").equals("2 - - 1 -");
-        for (String line:new String[]{"0 0 0 IP 88","name","0 0 0 0 0\n1","0 0 0 0","",null}) {
-            assert LoadingStats.counters(line).equals("- - - - -");
+        assert LoadingStats.counters("79 13 33 49329 1014 8451")
+                .equals(new LoadingStats.Reading("79 13 33 49329 1014",8451));
+        assert LoadingStats.counters("2 - - 1 - -").equals(new LoadingStats.Reading("2 - - 1 -",-1));
+        assert LoadingStats.counters("2 - - 1 -").equals(new LoadingStats.Reading("2 - - 1 -",-1));
+        assert LoadingStats.counters("- - - - - 8412").peakMiB()==8412;
+        for (String line:new String[]{"0 0 0 IP 88","name","0 0 0 0 0\n1","0 0 0 0",
+                "1 2 3 4 5 -2","1 2 3 4 5 name","1 2 3 4 5 12345678912345","1 2 3 4 5 6 7","",null}) {
+            assert LoadingStats.counters(line).equals(LoadingStats.Reading.MISSING);
         }
+        var memory=new LoadingStats.Memory();
+        memory.sample(25,-1,-1);
+        assert memory.summary().isEmpty();
+        memory.sample(2025,5200,3800);
+        memory.sample(4025,1415,9173);
+        memory.sample(6025,-1,9150);
+        memory.sample(8025,1415,-1);
+        assert memory.summary().equals("\nGame peak resident memory (MiB) = 9173"+
+                "\nLowest sampled available RAM (MiB) = 1415"+
+                "\nLowest available RAM sample (ms from launch) = 4025");
+        memory.sample(10025,0,-1);
+        assert memory.summary().contains("available RAM (MiB) = 0\n");
         Path fixture=Files.writeString(root.resolve("reading"),"nope: 4\nMemAvailable:   4310 kB\n"+
-                "read_bytes: 520010\nsome avg10=1 avg60=1 avg300=1 total=6789\n");
+                "VmHWM:  7286000 kB\nread_bytes: 520010\nsome avg10=1 avg60=1 avg300=1 total=6789\n");
         assert LoadingStats.proc(fixture,"MemAvailable:")==4310;
+        assert LoadingStats.proc(fixture,"VmHWM:")==7286000;
         assert LoadingStats.proc(fixture,"read_bytes:")==520010;
         assert LoadingStats.proc(fixture,"some ")==6789;
         assert LoadingStats.proc(fixture,"missing")==-1;
@@ -248,7 +265,10 @@ public final class LauncherTest {
                 String text=Files.readString(report);
                 assert text.contains("Status = Loading screen closed");
                 assert text.contains("Game heap limit (MiB) = 6144");
-                assert text.lines().anyMatch(s->s.matches("[0-9]+ ([0-9]+|-) ([0-9]+|-) ([0-9]+|-) ([0-9]+|-)"));
+                assert text.lines().anyMatch(s->s.matches("[0-9]+( ([0-9]+|-)){5}"));
+                assert text.contains("Game_peak_MiB");
+                if (LoadingStats.proc(Path.of("/proc",Long.toString(child.pid()),"status"),"VmHWM:")>=0)
+                    assert text.contains("Game peak resident memory (MiB) = ");
                 assert !text.contains(root.toString()) && !text.contains("cat");
             } finally {
                 child.destroyForcibly().waitFor();
