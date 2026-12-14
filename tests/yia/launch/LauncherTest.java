@@ -425,12 +425,22 @@ public final class LauncherTest {
     private static void preferences(Path root) throws Exception {
         Path old = Files.createDirectories(root.resolve("Zomboid")).resolve("options.ini");
         Files.writeString(old, "version=8\nwidth=1440\n");
+        Path oldMods=Files.createDirectories(old.getParent().resolve("mods")).resolve("default.txt");
+        String oldPreset="VERSION = 1,\nmods\n{\n    mod = ServerPack,\n}\n";
+        Files.writeString(oldMods,oldPreset);
         Path profile = root.resolve("profile");
         Profile.preferences(profile, root);
+        Path menu=profile.resolve("player/mods");
+        assert !Files.exists(menu.resolve("default.txt"));
+        Files.createDirectories(menu);
+        String clientPreset="VERSION = 1,\nmods\n{\n    mod = LocalCamera,\n}\n";
+        Files.writeString(menu.resolve("default.txt"),clientPreset);
         Path copy = profile.resolve("player/options.ini");
         assert Files.mismatch(old,copy) == -1;
         Files.writeString(copy, "version=8\nwidth=1920\n");
         Profile.preferences(profile, root);
+        assert Files.readString(oldMods).equals(oldPreset);
+        assert Files.readString(menu.resolve("default.txt")).equals(clientPreset);
         assert Files.readString(copy).contains("1920") && Files.readString(old).contains("1440");
         assert Files.readString(profile.resolve("player/pzopt/framecap.ini")).contains("gameFps=0");
     }

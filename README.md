@@ -19,6 +19,14 @@ A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Pr
 
 The first setup downloads about 37 MB of tools and optimization packages. Reserve at least 11 GB for the game copy, plus space for the Workshop collection, game caches and saves. Repair and upgrades need room for another copy while it is being verified.
 
+### Avoid loading the server pack twice
+
+For a fresh **Join YIA**, leave the server collection off in **Mods** at the main menu. Keep the Workshop items installed and subscribed. The game loads the server list during connection. You can still enable the client mods and dependencies you use, including ZombieBuddy and Viewpoint.
+
+YIA uses a separate player folder. Setup copies compatible game options but leaves your Steam mod preset alone. If you already enabled the whole collection in YIA, open **Tuned menu → Mods**. Use **SAVE** to keep a copy of your current preset, check it appears in the list, then choose **Disable all**. Re-enable your client mods and their dependencies, apply the changes and restart. Restore the saved preset whenever you need it.
+
+On a regular Steam launch, changes in **Mods** also affect your other visits. Save the active preset first and restore it before playing a save that needs those mods.
+
 ### Set game memory
 
 Open **Settings** and move **Game memory** in half-GiB steps. Choose **Save** to remember the limit. **Auto** recalculates it on every launch. With enough system RAM it selects the YIA minimum of **6 GiB**. On a smaller machine it picks a lower starting point and warns that joining may stall or fail. A manual setting can go up to approximately half the detected system RAM, with a 32 GiB ceiling. On a 16 GiB PC, start with **Auto** at 6 GiB. Check the [loading report](#if-loading-is-slow) before increasing it.
