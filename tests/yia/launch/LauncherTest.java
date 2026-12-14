@@ -30,7 +30,13 @@ public final class LauncherTest {
             options(root);
             affinity(root);
             durations();
+            assert Window.duration(0).equals("0s");
+            assert Window.duration(60).equals("1m 0s");
+            assert Window.loadingTime("6 GiB",700,4,false).endsWith("11m 40s ELAPSED");
+            assert Window.loadingTime("6 GiB",701,65,false).endsWith("LAST UPDATE 1m 5s AGO");
+            assert !Window.loadingTime("6 GiB",702,66,true).contains("LAST UPDATE");
             progress(root);
+            worldProgress(root);
             reportQueue();
             statistics(root);
             preferences(root);
@@ -279,6 +285,114 @@ public final class LauncherTest {
         d.note("Lua checksum finished",2011);
         d.note("Verifying Lua files / Server checksums",2050);
         assert !d.report().contains("Lua checksum");
+    }
+
+    private static void worldProgress(Path root) throws Exception {
+        var d=new GameProgress.Durations();
+        d.note("Game process started",10);
+        d.note("Menu reached",510);
+        d.note("Connecting / Waiting for the server",600);
+        d.note("First server mod entry",805);
+        d.note("Server scripts ready / Waiting for world data",1220);
+        d.note("Joining the world / Server queue",1230);
+        d.note("Loading the world / Requesting game data",1250);
+        d.note("Loading the world / Map files",1300);
+        d.note("Tile definitions finished",1540);
+        d.note("Preparing the world / Map zones ready",1740);
+        d.note("Map streaming wait finished",2000);
+        d.note("Preparing the world / Mod initialization",4060);
+        d.note("Preparing the world / World objects",4560);
+        d.note("Preparing the world / Waiting for assets",4600);
+        assert !d.report().contains("Final asset wait");
+        d.note("Asset wait finished",6250);
+        d.note("Asset wait finished",6251);
+        String text=d.report();
+        for (String line : List.of("Game process to menu = 500", "Connection setup to first mod = 205",
+                "First mod to server scripts ready = 415", "Server queue = 20",
+                "World request to map scan = 50", "Tiles loaded to map zones ready = 200",
+                "Streaming done to world events = 2060", "World events to object setup = 500",
+                "Final asset wait = 1650")) assert text.contains(line+"\n") : line;
+        d.retry();
+        assert d.report().contains("Game process to menu = 500\n");
+        assert !d.report().contains("Final asset wait") && !d.report().contains("first mod");
+        d.note("Asset wait finished",7200);
+        d.note("Preparing the world / Waiting for assets",7500);
+        assert !d.report().contains("Final asset wait");
+
+        String prefix="LOG  : General      f:0 st:0> ";
+        String mod="LOG  : Mod          f:0 st:0> loading private-name";
+        var rows=new ArrayList<String>();
+        var path=root.resolve("world.txt");
+        var p=new GameProgress((title,detail,done,total)->rows.add(title+" "+detail), true,System.nanoTime(),path);
+        p.launched();
+        p.line(mod);
+        p.line(prefix+"STATE: exit zombie.gameStates.TermsOfServiceState");
+        p.line(mod);
+        p.line(prefix+"ConnectToServerState: Start");
+        p.line(mod);
+        p.line(prefix+"STATE: exit zombie.gameStates.LoadingQueueState");
+        p.line(prefix+"LoadTileDefinitions end");
+        p.line(prefix+"triggerEvent OnLoadedMapZones");
+        p.line(prefix+"WorldStreamer.isBusy() loop end");
+        p.line(prefix+"triggerEvent OnGameTimeLoaded");
+        p.line(prefix+"GlobalObjects.initSystems() start");
+        p.line(prefix+"bWaitForAssetLoadingToFinish2 start");
+        assert rows.get(rows.size()-1).contains("Waiting for assets");
+        p.line(prefix+"bWaitForAssetLoadingToFinish2 end private-name");
+        assert rows.get(rows.size()-1).contains("Waiting for assets");
+        p.line(prefix+"bWaitForAssetLoadingToFinish2 end");
+        p.line(prefix+"STATE: exit zombie.gameStates.GameLoadingState");
+        p.closed();
+        String report=Files.readString(path);
+        assert report.contains("Startup mod entries = 1\n") && report.contains("on last attempt = 1\n");
+        assert report.contains("Distinct mod names seen at startup and during login = 1\n");
+        assert report.contains("Game process to menu") && report.contains("Connection setup to first mod");
+        assert report.contains("World events to object setup") && report.contains("Final asset wait");
+        assert report.contains("Tiles loaded to map zones ready") && !report.contains("private-name");
+        assert !report.contains("Last connection to loading screen exit");
+
+        String overlap="Distinct mod names seen at startup and during login";
+        for (int trial=0;trial<6;trial++) {
+            var q=new GameProgress((a,b,c,total)->{},true,System.nanoTime(),path);
+            q.launched();
+            q.line(mod);
+            q.line(mod);
+            if (trial==3) q.line(mod+"x".repeat(512));
+            if (trial==4) for (int i=0;i<4096;i++) q.line(mod+i);
+            q.line(prefix+"STATE: exit zombie.gameStates.TermsOfServiceState");
+            q.line(prefix+"ConnectToServerState: Start");
+            q.line(mod);
+            q.line(mod);
+            q.line(mod+"-other");
+            if (trial==1 || trial==2) {
+                q.line(prefix+"ConnectToServerState: Fail");
+                q.line(prefix+"ConnectToServerState: Start");
+                q.line(mod+"-other");
+                if (trial==2) q.line(mod);
+            }
+            if (trial==5) q.line(mod+"\uFFFD");
+            q.line(prefix+"STATE: exit zombie.gameStates.GameLoadingState");
+            assert q.presetHint()==0;
+            q.closed();
+            String savedReport=Files.readString(path);
+            assert !savedReport.contains("private-name") && !savedReport.contains(Fileset.digest("private-name".getBytes()));
+            if (trial>=3) assert !savedReport.contains(overlap);
+            else assert savedReport.contains(overlap+" = "+(trial==1?0:1)+"\n");
+        }
+        for (int trial=0;trial<4;trial++) {
+            var q=new GameProgress(QUIET,trial!=2,System.nanoTime());
+            for (int i=1;i<=3;i++) q.line(mod+i);
+            q.line(prefix+"STATE: exit zombie.gameStates.TermsOfServiceState");
+            q.line(prefix+"ConnectToServerState: Start");
+            for (int i=1;i<=(trial==1?6:5);i++) q.line(mod+i);
+            if (trial==3) q.line(mod+"x".repeat(512));
+            assert q.presetHint()==0;
+            q.line(prefix+"STATE: exit zombie.gameStates.GameLoadingState");
+            assert q.presetHint()==(trial==0?3:0);
+            q.line(prefix+"ConnectToServerState: Start");
+            assert q.presetHint()==0;
+            q.closed();
+        }
     }
 
     private static void progress(Path root) throws Exception {

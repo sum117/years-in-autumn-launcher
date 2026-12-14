@@ -2,6 +2,8 @@
 
 A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
 
+The live loading clock, extra timing rows and repeated mod count are available in the current source build. The 0.1.0 downloads below predate those changes.
+
 [Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-0.1.0-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-0.1.0-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
 
 **Preview 0.1.0** supports the Steam edition of **42.22.2**, game revision `3d39148846`. Read [validation and limits](#validation-and-limits) before using the preview.
@@ -23,7 +25,9 @@ The first setup downloads about 37 MB of tools and optimization packages. Reserv
 
 For a fresh **Join YIA**, leave the server collection off in **Mods** at the main menu. Keep the Workshop items installed and subscribed. The game loads the server list during connection. You can still enable the client mods and dependencies you use, including ZombieBuddy and Viewpoint.
 
-YIA uses a separate player folder. Setup copies compatible game options but leaves your Steam mod preset alone. If you already enabled the whole collection in YIA, open **Tuned menu → Mods**. Use **SAVE** to keep a copy of your current preset, check it appears in the list, then choose **Disable all**. Re-enable your client mods and their dependencies, apply the changes and restart. Restore the saved preset whenever you need it.
+YIA uses a separate player folder. Setup copies compatible game options but leaves your Steam mod preset alone. After you close a game started with **Join YIA**, you may see **mods listed twice**. That means names from the startup preset matched more than half of the login entries on a completed join. The launcher leaves those choices to you.
+
+If you already enabled the whole collection in YIA, open **Tuned menu → Mods**. Use **SAVE** to keep a copy of your current preset, check it appears in the list, then choose **Disable all**. Re-enable your client mods and their dependencies, apply the changes and restart. Restore the saved preset whenever you need it.
 
 On a regular Steam launch, changes in **Mods** also affect your other visits. Save the active preset first and restore it before playing a save that needs those mods.
 
@@ -95,12 +99,16 @@ Use **Settings → Open folder** to find your files. On first launch the tuned p
 
 **Using the regular Steam game?** [Download YIA Join Tools 2](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.1.0/YIA-Join-Tools-2.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/join-tools-v2/diagnostics/README.md) and review the output before sharing.
 
+While the game loads, the launcher shows elapsed time from the launch request. After five seconds without a new progress update it also shows how long ago it saw one. A long gap can mean the game is still working, waiting for input or waiting on Steam. Check the game window for prompts.
+
 Choose **Settings → Open folder** and look for `join-times.txt` after trying **Join YIA**. It records elapsed milliseconds from your launch request. It includes setup time if you needed a new build. The last connection timer starts when the game begins a login attempt and ends when its loading screen closes. A closed loading screen can precede a responsive world.
 
-* **Startup Lua** covers the initial shared and client scripts before the main menu.
+* **Game process to menu** excludes the launcher's own setup and file checks. **Startup Lua** covers the initial shared and client scripts before the menu.
+* **Startup mod entries** counts mod loads before the first menu. **Distinct mod names seen at startup and during login** counts exact matches, once per name, on the latest attempt. The report saves only counts. A few shared dependencies can be normal. If you see hundreds of matches, check [your startup preset](#avoid-loading-the-server-pack-twice). A match alone tells you nothing about the time spent on that mod. The launcher omits the comparison if it cannot read complete names.
 * **Checking Workshop items** and **Updating Workshop items** depend on Steam and the server’s current versions.
 * **Reloading Lua** covers several jobs. Look under **Measured intervals** for the total server mod reload time and its individual steps. The report calculates each duration only when it sees both events. Indented times are already included in the corresponding stage. If a step is still running, use the timeline and the latest sample to see how long it has been waiting. **Server definitions** and **Server Lua** count files processed. Counts can include game files. They are independent of the number of Workshop items.
-* **Verifying Lua files** and **Streaming the map** are separate from the Lua loader.
+* **Connection setup to first mod** starts at the game's server connection step. It can include Workshop checks. **First mod to server scripts ready** overlaps the server mod reload. Avoid adding these times to the other rows.
+* **World loading** breaks out the time before the map scan, Lua checksum, map zones, nearby streaming, world events and final asset wait when the game reports those stages. **Waiting for assets** means the game has reached its last asset wait. It can still be processing textures and models.
 
 The last section samples the computer every two seconds during loading, for up to an hour. During a long wait the launcher refreshes the file roughly every 16 seconds. A dash in a sample means the reading was unavailable. Compare changes during the longest gap in the timeline.
 
@@ -121,6 +129,8 @@ The launcher keeps the report on your PC and never uploads it. It uses fixed lab
 ## Validation and limits
 
 In [six paired repeat joins](docs/verification.md#stock-game-and-yia-auto) with 300 server mods on a local Linux server, the median time from launch to a responsive world was **112 seconds on stock and 48 seconds with YIA**. Both clients used a 6 GiB heap limit and four CPU threads. YIA used more memory overall. Median peak resident memory rose from 7.1 to 9.5 GiB. The tests exclude installation, Steam and Workshop transfers. Your wait depends on which stages take longest on your PC.
+
+In [six Horde Master comparisons](docs/verification.md#packaged-launcher-and-stock) with around 150 moving zombies at 1440p, the median was **135 FPS on stock and 335 FPS on YIA Auto**. Stock kept its 240 FPS limit. We enabled uncapped FPS on YIA for the test. The launcher keeps your saved limit by default. YIA used about 2.6 GiB more resident memory in this scene.
 
 See [what we tested](docs/verification.md) for cold starts, mod updates, frame times, visibility and the differences between platforms.
 

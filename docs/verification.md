@@ -104,7 +104,23 @@ The FPS scene places the Horde Master camera over a moving crowd of about 150 zo
 
 The earlier matched comparison gave the stock client and the tuned reference the same eight physical cores and their SMT siblings. Across six boots each, stock reached 135.92 FPS with a 12.39 ms p99 and the tuned reference reached 330.85 FPS with a 6.63 ms p99. We used the stock game engine with a 6 GiB heap to meet the server requirement. Stock kept its 240 FPS ceiling and the 8 GiB tuned reference ran uncapped. Both used G1 garbage collection. One tuned launch dropped to 65 FPS over its worst rolling second. Four additional runs stopped at the lab's thermal limit. This scene differs from the upstream driving, weather and city benchmarks. The launcher keeps the player's frame limit by default.
 
-The reference uses a fixed 8 GiB heap and an uncapped game. With the player's saved 180 FPS limit, a separate launch measured 179.97 FPS. Auto uses a smaller initial heap and keeps the saved limit by default. These reference numbers do not predict FPS with Auto or with optional camera mods.
+### Packaged launcher and stock
+
+These six pairs used the public **0.1.0** launcher, the same eight physical cores and their SMT siblings, and a 6 GiB G1 heap on both sides. Stock kept its 240 FPS ceiling. We turned on the launcher's uncapped option for this test. Both clients loaded the same 300 server mods. We varied which client ran first.
+
+| Rosewood | Stock | YIA Auto |
+| --- | ---: | ---: |
+| FPS | 134.67 | 334.76 |
+| 1% low | 65.54 FPS | 137.26 FPS |
+| p99 frame time | 12.19 ms | 6.13 ms |
+| p99.9 frame time | 17.39 ms | 8.71 ms |
+| Peak resident memory | 8.24 GiB | 10.85 GiB |
+
+YIA had higher FPS and shorter p99 frame times in all six pairs. The median of the six FPS ratios was **2.49×**. The difference cost about **2.6 GiB** more resident memory across the two medians. The operating system reported no swap use for either client. A 16 GB PC with other programs running could run short of memory even with the same 6 GiB heap.
+
+Each of the 12 fresh-character launches logged one `SyncIsoObject` packet error after the loading screen closed. All reached the crowd and completed the test. We saw zero of these errors in the 36 returning-character launches in the stock and Auto join comparison. The cause of the fresh-character error is still open.
+
+In another run using a saved 180 FPS limit, the earlier tuned reference reached 179.97 FPS. The launcher's default setting respects the saved limit.
 
 On the tuned reference, all 32 selected zombies followed three cycles of Horde Master Hold and Release. The second player appeared on 12 of 12 checked returns. Sampled zombie draws agreed with the unmodified drawing path. We could not reproduce every condition behind the original report of black silhouettes. Direct returns to an unloaded horde can still fail when server-side population rules keep nearby zombies from appearing.
 

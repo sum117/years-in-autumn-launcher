@@ -20,10 +20,55 @@ final class Window {
     private final Main.Options launch;
     private final Path app;
     private final AtomicReference<Message> pending = new AtomicReference<>();
+    private final Timer timer = new Timer(100, e -> tick());
+    private long started, lastSecond;
+    private Message current;
+    private String memory;
     private boolean busy;
     private Preferences preferences;
 
-    private record Message(String phase, String details, long done, long total) {}
+    private record Message(String phase, String details, long done, long total, long at, boolean finished) {}
+
+    private final Progress updates=new Progress() {
+        public void show(String phase, String detail, long done, long total) {
+            offer(new Message(phase,detail,done,total,System.nanoTime(),false));
+        }
+        public void gameStage(String phase, String detail, long elapsedMs, boolean finished) {
+            offer(new Message(phase,detail,0,-1,System.nanoTime(),finished));
+        }
+    };
+
+    private void offer(Message m) {
+        // Keep one update even when the game processes thousands of files per second.
+        if (pending.getAndSet(m)==null) SwingUtilities.invokeLater(()->{
+            if (busy && pending.get()!=null && !timer.isRunning()) timer.start();
+        });
+    }
+
+    static String duration(long seconds) {
+        if (seconds<60) return seconds+"s";
+        return (seconds/60)+"m "+(seconds%60)+"s";
+    }
+
+    static String loadingTime(String heap,long elapsed,long sinceUpdate,boolean finished) {
+        String label=heap+" FOR JAVA     /     "+duration(elapsed)+" ELAPSED";
+        if (!finished && sinceUpdate>=5) label+="     /     LAST UPDATE "+duration(sinceUpdate)+" AGO";
+        return label;
+    }
+
+    private void tick() {
+        if (!busy) { timer.stop(); return; }
+        var m=pending.getAndSet(null);
+        if (m!=null) render(m);
+        if (current==null) return;
+        long now=current.finished ? current.at : System.nanoTime();
+        long elapsed=(now-started)/1_000_000_000L;
+        if (elapsed!=lastSecond || m!=null) {
+            lastSecond=elapsed;
+            profile.setText(loadingTime(memory,elapsed,(now-current.at)/1_000_000_000L,current.finished));
+        }
+        if (current.finished) timer.stop();
+    }
 
     static void open(Main.Options args, Path app) {
         try {
@@ -109,24 +154,20 @@ final class Window {
         frame.setSize(Math.min(availW-16,924),Math.min(availH-48,590));
         frame.setLocationRelativeTo(null);
         ready();
-        // Coalesce high-frequency copy and download events on the display thread.
-        var timer = new Timer(100, e -> {
-            Message m=pending.getAndSet(null);
-            if (m!=null && busy) render(m);
-        });
-        timer.start();
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent e) { timer.stop(); }
         });
     }
 
     private Install installer() throws IOException {
-        return new Install(launch.game(),launch.data(),app,
-                (phase,details,done,total)->pending.set(new Message(phase,details,done,total)));
+        return new Install(launch.game(),launch.data(),app,updates);
     }
 
     private void ready() {
         busy=false;
+        timer.stop();
+        current=null;
+        pending.set(null);
         for (JButton button : new JButton[]{join,menu,normal,options}) button.setEnabled(true);
         meter.setValue(0);
         description.setToolTipText(null);
@@ -154,6 +195,7 @@ final class Window {
     }
 
     private void render(Message m) {
+        current=m;
         title.setText(m.phase);
         String amount=m.total>0 ? String.format(java.util.Locale.ROOT, "  ·  %.1f / %.1f MB",m.done/1e6,m.total/1e6) : "";
         description.setText(m.details+amount);
@@ -208,6 +250,22 @@ final class Window {
         }
     }
 
+    private void results(String mode, String failed, boolean interfaceOff, int overlap) {
+        ready();
+        frame.setState(Frame.NORMAL);
+        if (failed!=null) error(failed);
+        else if (interfaceOff) {
+            title.setText("ViewpointUI turned itself off");
+            description.setText("Update both mods or disable the Interface add-on in Mods.");
+        } else if (mode.equals("verify") || mode.equals("repair")) {
+            title.setText("Client verified");
+            description.setText("All reference files, Java agents and game settings passed.");
+        } else if (overlap>0) {
+            title.setText(overlap+" mods listed twice");
+            description.setText("Review your startup preset in Tuned menu, under Mods.");
+        }
+    }
+
     private void start(String mode) {
         if (busy) return;
         long start=System.nanoTime();
@@ -237,10 +295,16 @@ final class Window {
         pending.set(null);
         busy=true;
         for (JButton b : new JButton[]{join,menu,normal,options}) b.setEnabled(false);
-        render(new Message("Checking the installation","Preparing your local profile",0,-1));
+        started=start;
+        lastSecond=-1;
+        memory=heap.label();
+        render(new Message("Checking the installation","Preparing your local profile",0,-1,System.nanoTime(),false));
+        tick();
+        timer.start();
         new Thread(() -> {
             String error=null;
             boolean disabled=false;
+            int repeated=0;
             try (var session=new Session(installer())) {
                 switch(mode) {
                     case "repair" -> session.install.setup(!launch.offline());
@@ -248,24 +312,15 @@ final class Window {
                     default -> {
                         int result=session.play(prepare,!launch.offline(),mode.equals("join"),preferences,start);
                         disabled=session.viewInterfaceOff;
+                        repeated=session.presetHint;
                         require(result==0,"Project Zomboid closed with code "+result+". Check player/console.txt in the YIA folder.");
                     }
                 }
             } catch (Exception problem) { error=Main.explain(problem); }
             String failed=error;
             boolean interfaceOff=disabled;
-            SwingUtilities.invokeLater(() -> {
-                ready();
-                frame.setState(Frame.NORMAL);
-                if (failed!=null) error(failed);
-                else if (interfaceOff) {
-                    title.setText("ViewpointUI turned itself off");
-                    description.setText("Update both mods or disable the Interface add-on in Mods.");
-                } else if (mode.equals("verify") || mode.equals("repair")) {
-                    title.setText("Client verified");
-                    description.setText("All reference files, Java agents and game settings passed.");
-                }
-            });
+            int overlap=repeated;
+            SwingUtilities.invokeLater(() -> results(mode,failed,interfaceOff,overlap));
         },"YIA launcher").start();
     }
 }

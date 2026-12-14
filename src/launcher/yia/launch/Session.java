@@ -11,6 +11,7 @@ final class Session implements AutoCloseable {
     private final FileLock lock;
     final Install install;
     boolean viewInterfaceOff;
+    int presetHint;
 
     Session(Install install) throws IOException {
         this.install = install;
@@ -83,6 +84,7 @@ final class Session implements AutoCloseable {
             child.waitFor();
             events.closed();
             viewInterfaceOff=events.viewInterfaceOff();
+            presetHint=events.presetHint();
         }
         return child.exitValue();
     }

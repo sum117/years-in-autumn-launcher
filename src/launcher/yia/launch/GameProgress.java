@@ -26,11 +26,15 @@ final class GameProgress {
         private static final String WORLD="Loading the world / Requesting game data";
         private static final String EXIT="Loading screen closed / Continue in the game";
         private final Map<String,Long> times=new HashMap<>();
-        private long boot=-1, startupLua=-1;
+        private long boot=-1, startupLua=-1, started=-1, toMenu=-1;
 
         void retry() { times.clear(); }
         void note(String label,long when) {
             switch (label) {
+                case "Game process started" -> started=when;
+                case "Menu reached" -> {
+                    if (started>=0 && when>=started && toMenu<0) toMenu=when-started;
+                }
                 case "Loading game assets / Lua" -> {
                     if (startupLua<0) boot=when;
                 }
@@ -39,7 +43,12 @@ final class GameProgress {
                 }
                 case "Checking Workshop items / Steam", "Checking server mods / Installed files",
                         "Verifying Lua files / Server checksums", "Lua checksum finished",
-                        "Streaming the map / Nearby chunks", "Map streaming wait finished", READY, WORLD, EXIT ->
+                        "Connecting / Waiting for the server", "First server mod entry",
+                        "Joining the world / Server queue", "Loading the world / Map files",
+                        "Tile definitions finished", "Preparing the world / Map zones ready",
+                        "Streaming the map / Nearby chunks", "Map streaming wait finished",
+                        "Preparing the world / Mod initialization", "Preparing the world / World objects",
+                        "Preparing the world / Waiting for assets", "Asset wait finished", READY, WORLD, EXIT ->
                     times.putIfAbsent(label,when);
                 default -> {
                     if (label.startsWith(RESET) && STEPS.contains(label.substring(RESET.length())))
@@ -55,7 +64,10 @@ final class GameProgress {
 
         String report() {
             var out=new StringBuilder();
+            if (toMenu>=0) out.append("Game process to menu = ").append(toMenu).append('\n');
             if (startupLua>=0) out.append("Startup Lua = ").append(startupLua).append('\n');
+            span(out,"Connection setup to first mod","Connecting / Waiting for the server","First server mod entry");
+            span(out,"First mod to server scripts ready","First server mod entry",READY);
             span(out,"Workshop checks and updates","Checking Workshop items / Steam","Checking server mods / Installed files");
             span(out,"Server mod reload",RESET+STEPS.get(0),READY);
             for (int i=0;i<STEPS.size();i++) {
@@ -63,10 +75,16 @@ final class GameProgress {
                 span(out,"  "+(name.equals("Finding Lua files") ? "Finding and running Lua files" : name),
                         RESET+name,i+1<STEPS.size()?RESET+STEPS.get(i+1):READY);
             }
+            span(out,"Server queue","Joining the world / Server queue",WORLD);
             span(out,"World loading",WORLD,EXIT);
+            span(out,"  World request to map scan",WORLD,"Loading the world / Map files");
             span(out,"  Lua checksum","Verifying Lua files / Server checksums","Lua checksum finished");
+            span(out,"  Tiles loaded to map zones ready","Tile definitions finished","Preparing the world / Map zones ready");
             span(out,"  Map streaming wait","Streaming the map / Nearby chunks","Map streaming wait finished");
-            return out.isEmpty() ? "" : "\nMeasured intervals (ms). Indented rows are parts of a stage.\n"+out;
+            span(out,"  Streaming done to world events","Map streaming wait finished","Preparing the world / Mod initialization");
+            span(out,"  World events to object setup","Preparing the world / Mod initialization","Preparing the world / World objects");
+            span(out,"  Final asset wait","Preparing the world / Waiting for assets","Asset wait finished");
+            return out.isEmpty() ? "" : "\nMeasured intervals (ms). Some overlap. Indented rows are parts of a stage.\n"+out;
         }
     }
 
@@ -74,7 +92,45 @@ final class GameProgress {
 
     private final Progress ui;
     private final boolean joining;
-    private int modCount, workshopChecks;
+    private int modCount, workshopChecks, startupMods;
+    // Keep bounded fingerprints for this session only. Reports contain counts alone.
+    private final Set<String> preset=new HashSet<>(), repeated=new HashSet<>();
+    private boolean incompletePreset, incompleteLogin;
+
+    private void modEntry(String line,String entry) {
+        if (connected) modCount++;
+        else startupMods++;
+        // Never treat a truncated line or a decoding error as a matching name.
+        if (line.length()>=512 || entry.isBlank() || entry.indexOf('\uFFFD')>=0 ||
+                (!connected && startupMods>4096)) {
+            if (connected) incompleteLogin=true;
+            else incompletePreset=true;
+            return;
+        }
+        if (incompletePreset || (connected && preset.isEmpty())) return;
+        String id=Fileset.digest(entry.getBytes(StandardCharsets.UTF_8));
+        if (!connected) preset.add(id);
+        else if (preset.contains(id)) repeated.add(id);
+    }
+
+    private boolean canCompare() {
+        return menuReached && modCount>0 && !incompletePreset && !incompleteLogin;
+    }
+
+    // Small overlaps can be dependencies of the player's optional client mods.
+    int presetHint() {
+        if (!joining || !inWorld || !canCompare()) return 0;
+        int count=repeated.size();
+        return count>1 && count>modCount/2 ? count : 0;
+    }
+
+    private void newAttempt() {
+        durations.retry();
+        modCount = workshopChecks = 0;
+        repeated.clear();
+        incompleteLogin=false;
+    }
+    private boolean menuReached;
     private boolean connected;
     private boolean inWorld;
     private final long start;
@@ -152,7 +208,10 @@ final class GameProgress {
         if (report==null || !(attempted || joining)) return;
         String summary = "Years in Autumn  |  Build " + Profile.BUILD +
                 "\nMilliseconds from launch request. Timings use the game’s console events.\n"+
+                (menuReached ? "Startup mod entries = "+startupMods+"\n" : "")+
                 "Login attempts seen = "+attempts+"\nMod entries seen on last attempt = "+modCount+"\n"+
+                (canCompare() ?
+                        "Distinct mod names seen at startup and during login = "+repeated.size()+"\n" : "")+
                 "Status = "+end+"\n"+
                 (texturePeak<0 ? "" : "Peak texture pipeline memory observed (MiB) = "+(texturePeak>>20)+"\n")+
                 (inWorld && connectedFor>=0 ? "Last connection to loading screen exit (ms) = "+connectedFor+"\n" : "")+
@@ -188,8 +247,7 @@ final class GameProgress {
 
     private void milestone(String title, String detail) {
         if (!title.equals("Loading server mods")) mark(title+" / "+detail);
-        long seconds = elapsed()/1000;
-        ui.stage(title, detail + "  ·  " + seconds + "s");
+        ui.gameStage(title, detail, elapsed(), inWorld);
     }
 
     synchronized void line(String line) {
@@ -211,15 +269,16 @@ final class GameProgress {
         if (line.startsWith("LOG  : Lua ") && message.startsWith("UDPConnecting")) {
             inWorld = connected = false;
             attempted = true;
-            durations.retry();
+            newAttempt();
             attempts++;
             connectedAt = elapsed();
-            modCount = workshopChecks = 0;
             milestone("Contacting the server", "Signing in through the game");
             return;
         }
-        if (line.startsWith("LOG  : Mod ") && connected && message.startsWith("loading ")) {
-            modCount++;
+        if (line.startsWith("LOG  : Mod ") && message.startsWith("loading ")) {
+            if (!connected && (menuReached || attempted)) return;
+            modEntry(line,message.substring("loading ".length()));
+            if (!connected) return;
             if (modCount == 1) mark("First server mod entry");
             if (modCount == 1 || modCount % 5 == 0) milestone("Loading server mods", modCount + " mod entries");
             return;
@@ -319,14 +378,16 @@ final class GameProgress {
                 milestone("Loading game assets", "Models and animation");
                 save("Loading models and animation");
             }
-            case "STATE: exit zombie.gameStates.TermsOfServiceState" ->
-                    milestone(joining ? "Continue in the game" : "Main menu", joining ? "Sign in to YIA there" : "Choose a game");
+            case "STATE: exit zombie.gameStates.TermsOfServiceState" -> {
+                if (!menuReached) mark("Menu reached");
+                menuReached=true;
+                milestone(joining ? "Continue in the game" : "Main menu", joining ? "Sign in to YIA there" : "Choose a game");
+            }
             case "ConnectToServerState: Start" -> {
                 attempted = true;
-                durations.retry();
+                newAttempt();
                 connected = true;
                 inWorld = false;
-                modCount = workshopChecks = 0;
                 milestone("Connecting", "Waiting for the server");
             }
             case "ConnectToServerState: TestTCP" -> milestone("Connecting", "Checking server requirements");
@@ -347,8 +408,15 @@ final class GameProgress {
             case "client: DoLuaChecksum start" -> milestone("Verifying Lua files", "Server checksums");
             case "client: DoLuaChecksum end" -> mark("Lua checksum finished");
             case "WorldStreamer.isBusy() loop end" -> mark("Map streaming wait finished");
-            case "bWaitForAssetLoadingToFinish2 end" -> mark("Asset wait finished");
+            case "bWaitForAssetLoadingToFinish2 start" -> milestone("Preparing the world", "Waiting for assets");
+            case "bWaitForAssetLoadingToFinish2 end" -> {
+                mark("Asset wait finished");
+                milestone("Finishing loading", "Check the game window");
+            }
             case "LoadTileDefinitions start" -> milestone("Loading the world", "Tile definitions");
+            case "LoadTileDefinitions end" -> mark("Tile definitions finished");
+            case "triggerEvent OnLoadedMapZones" -> milestone("Preparing the world", "Map zones ready");
+            case "GlobalObjects.initSystems() start" -> milestone("Preparing the world", "World objects");
             case "WorldStreamer.isBusy() loop start" -> milestone("Streaming the map", "Nearby chunks");
             case "triggerEvent OnGameTimeLoaded" -> milestone("Preparing the world", "Mod initialization");
             case "STATE: exit zombie.gameStates.GameLoadingState" -> {
