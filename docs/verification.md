@@ -19,7 +19,72 @@ The remaining join tests used a private multiplayer server on the same computer.
 
 The join comparison gives both clients the same four hardware threads while reporting the normal 16-thread game CPU assignment to the VM. The separate server had its own CPU allocation. The clients run continuously during the measured interval. Background disk activity can still affect these numbers.
 
-The 6 GiB Auto profile completed all three scenarios with the same ordered mod list as the 8 GiB tuned reference. We have seen a cold start where Auto finished later. A player with a long Windows wait should measure their own stages before drawing conclusions from Linux results.
+The tables use six independent pairs per condition, alternating which build went first. Times in each build column are medians. We also subtracted times within each pair and took the median of those differences. A negative saving means a longer wait. The stock test accepts **Click to Start** on the private display when the game reports it is ready. The tuned client advances automatically. We also check the time to the game's own loaded marker, before that prompt.
+
+### Stock game and YIA Auto
+
+Both clients started with an empty main menu preset, a 6 GiB Java heap limit and the same display settings at 2560 × 1440. We used the stock game engine with G1 and the server's required heap limit. The YIA runs used the published launcher’s game configuration. For both clients the test harness connected to the local server and checked when the game responded.
+
+| Test | Stock | YIA Auto | YIA faster | Paired time saved |
+| --- | ---: | ---: | ---: | ---: |
+| Repeat from Join | 96.18 s | 35.55 s | 6/6 | 59.56 s |
+| Repeat from launch | 112.14 s | 48.00 s | 6/6 | 62.46 s |
+| Installed, cold from Join | 101.03 s | 43.04 s | 6/6 | 58.79 s |
+| Installed, cold from launch | 117.22 s | 57.78 s | 6/6 | 58.67 s |
+| Changed mod from Join | 96.38 s | 35.94 s | 6/6 | 57.06 s |
+| Changed mod from launch | 112.48 s | 48.96 s | 6/6 | 61.10 s |
+
+The launcher finished sooner in all 18 pairs from either starting point. All 36 launches kept the same mod order, completed Lua verification and had no Lua stack traces or buffer underflows. No run in this comparison hit the thermal cutoff.
+
+**Where the time went on repeat joins**
+
+| Interval | Stock | YIA Auto |
+| --- | ---: | ---: |
+| Launch to Join | 16.27 s | 12.90 s |
+| Server mod reload | 12.17 s | 6.15 s |
+| Queue exit to nearby streaming | 30.34 s | 12.19 s |
+| Nearby streaming | 3.05 s | 2.90 s |
+| Streaming complete to loading screen exit | 42.89 s | 5.98 s |
+| Loading screen exit to responsive world | 4.72 s | 6.97 s |
+
+The largest change came late in loading. Within the last part of the loading screen, the stock game waited about 34 seconds for outstanding assets. YIA waited about 1.2 seconds. A player who already gets through that step quickly has much less time to save there. As a check, we subtracted each run's own final asset wait and compared the remaining times from Join. The launcher was still ahead by about 26 seconds in the median pair. This calculation describes the recorded intervals. Actual loading work overlaps, and changing one stage can change another.
+
+Some stages took longer on YIA. The startup Lua interval increased from 1.05 to 1.32 seconds. The delay between leaving the loading screen and seeing a responsive world also increased. The end-to-end timers include both costs. The rows show selected intervals. Adding their separate medians will give a different number from the overall median.
+
+**Memory matters on smaller PCs.** With both heaps limited to 6 GiB, the median peak resident size of the whole game process went from 7.13 GiB on stock to 9.46 GiB on YIA for repeat joins. On cold joins it went from 7.14 to 10.17 GiB. Neither client used swap here. A PC with 16 GB and other applications running can behave differently. Start with Auto and leave room for the operating system.
+
+### What the startup preset costs
+
+We tested whether to enable the server pack in the regular game's main menu. In an initial check with all 300 enabled, the game put two translation mods first at login. We excluded that run because the order changed. For the matched test we kept those two out of the startup preset, then verified that all 300 server mods loaded in the same order on every connection. We left the subscriptions and game files alone.
+
+| Stock game with a 6 GiB heap | 298 enabled at startup | Empty preset |
+| --- | ---: | ---: |
+| Launch to Join | 32.36 s | 16.07 s |
+| Join to responsive world | 88.21 s | 95.48 s |
+| Launch to responsive world | 120.49 s | 111.53 s |
+
+The empty preset got into the world sooner in **all six pairs**, saving a median **10.34 s** overall. In every pair it spent longer after pressing Join. Timing just that screen would give the wrong recommendation. The largest startup saving was between the start of model loading and the menu. The launcher already uses a separate profile and does not copy your regular mod preset.
+
+We repeated one pair after a thermal cutoff and another after detecting disk maintenance. Medians are calculated for each row separately. The median of paired differences can differ from the difference between medians.
+
+### Compared with the earlier tuned client
+
+This comparison covers the change players get when moving from our original 8 GiB setup to the launcher’s 6 GiB Auto profile. The launcher includes installation checks and additional loading changes. Changing both the loader and the heap in this comparison means we cannot credit a single patch for all of the difference.
+
+| Test | Reference | YIA Auto | YIA faster | Paired time saved |
+| --- | ---: | ---: | ---: | ---: |
+| Repeat from Join | 39.85 s | 36.98 s | 6/6 | 2.39 s |
+| Repeat from launch | 52.05 s | 49.55 s | 6/6 | 1.98 s |
+| Installed, cold from Join | 48.41 s | 45.52 s | 4/6 | 2.52 s |
+| Installed, cold from launch | 62.57 s | 60.46 s | 4/6 | 0.78 s |
+| Changed mod from Join | 38.74 s | 36.20 s | 6/6 | 3.06 s |
+| Changed mod from launch | 51.51 s | 49.42 s | 5/6 | 2.79 s |
+
+On repeat joins the launcher used less resident memory. The median client peak fell from **12.57 GiB to 9.42 GiB**, including memory outside the Java heap. This PC had 64 GB of RAM and the clients used no swap. The launcher took a median **0.61 s longer** to reach Join in paired repeats. Most of the gain came during world setup before nearby map streaming. The wait from the end of streaming to the loading screen closing grew by a median **1.72 s** in the same pairs.
+
+The cold result varied. A full launch could finish 1.81 s later or 6.62 s sooner than the reference. Heavy background disk activity affected the first cold and changed-mod pairs. The table includes those pairs. Omitting the first round still gives a lower median launch time for Auto in both cases. We excluded and repeated a separate block when drive maintenance ran during a test.
+
+Setup and timing helpers ran only in the local test environment. We discarded and repeated pairs interrupted by thermal stops or disk maintenance. We kept slow completed runs. The local timing limit of four CPU threads can amplify the impact of concurrent asset loading. We cannot turn these results into a speedup estimate for a particular PC.
 
 ### What changed in the loader
 

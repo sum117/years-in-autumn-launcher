@@ -120,7 +120,9 @@ The launcher keeps the report on your PC and never uploads it. It uses fixed lab
 
 ## Validation and limits
 
-See [what we tested](docs/verification.md) for setup, loading, frame times, visibility and the differences between platforms.
+In [six paired repeat joins](docs/verification.md#stock-game-and-yia-auto) with 300 server mods on a local Linux server, the median time from launch to a responsive world was **112 seconds on stock and 48 seconds with YIA**. Both clients used a 6 GiB heap limit and four CPU threads. YIA used more memory overall. Median peak resident memory rose from 7.1 to 9.5 GiB. The tests exclude installation, Steam and Workshop transfers. Your wait depends on which stages take longest on your PC.
+
+See [what we tested](docs/verification.md) for cold starts, mod updates, frame times, visibility and the differences between platforms.
 
 Linux x64 is the primary test platform. Windows x64 is a preview. Native Windows gameplay, live Steam server joins and every Workshop update remain unverified. The launcher uses experimental optimizer features. FPS depends on the machine, graphics settings, camera and scene. The upstream benchmarks use different conditions.
 
