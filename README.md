@@ -71,6 +71,8 @@ The game and server decide which mods can run after joining. Client add-ons can 
 
 ### Optional Steam shortcut
 
+The [Workshop launcher](https://github.com/sum117/years-in-autumn-launcher/blob/main/docs/workshop.md) is in development. The current preview uses the portable downloads above. Subscribing to the server collection alone won't open this launcher.
+
 You can open YIA directly. To show the launcher when you press **Play** in Steam, save your current launch options first. In **Project Zomboid → Properties → General → Launch Options**, use the line for your platform. Replace the example path with the absolute path to your extracted executable. Keep `%command%` as written.
 
 Windows example
