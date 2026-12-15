@@ -83,7 +83,7 @@ const [basic]=analyze(stock);
 strict.equal(basic.total,31000);
 strict.equal(basic.rows.length,new Set(basic.rows.map(([name])=>name)).size);
 strict.ok(basic.rows.length>basic.summary && basic.summary>0);
-strict.match(basic.report,/^Years in Autumn \| Join report 2/);
+strict.match(basic.report,/^Years in Autumn \| Join report 3/);
 strict.match(basic.report,/Workshop download requests seen = 1/);
 strict.match(basic.report,/Workshop ready notices = 1/);
 strict.match(basic.report,/Animation file warnings = 2/);
@@ -102,4 +102,42 @@ strict.match(basic.report,/Connection to game loaded = 30000/);
 strict.match(basic.report,/Game loaded to screen exit = 1000/);
 strict.doesNotMatch(JSON.stringify(basic),/private|08-03-26|15:22|Startup mod scan/);
 strict.equal(analyze(stock.split('game loading took')[0])[0].total,null);
+const events=[
+  'ConnectToServerState: Start',
+  'STATE: exit zombie.gameStates.GameLoadingState',
+  'Waiting for player-connect response from server',
+  'ERROR: Multiplayer f:1 at Player.isConsistent   > player is not found',
+  'WARN : General f:2 at ConnectedPacket.parse   > ReceivePlayerConnect: guid=8390445588990 mtu=1492',
+  '[ZoneDirector]    [ZoneDirector][AssignmentDelivery] queuedUnique=7 oldestQueuedMs=3 requested=9 received=5 maxReplyMs=8136 missing=4 excluded=0',
+  '[ZoneDirector][AssignmentDelivery] queuedUnique=0 oldestQueuedMs=0 requested=14 received=10 maxReplyMs=8234 missing=5 excluded=0',
+  'STATE: yield zombie.gameStates.IngameState',
+  'waiting for UdpEngine thread termination',
+  'ERROR: Multiplayer f:6 at Player.isConsistent > player is not found',
+  'ConnectToServerState: Start',
+  'STATE: exit zombie.gameStates.GameLoadingState',
+  'Waiting for player-connect response from server',
+  'WARN : General f:2 at OtherMod.parse > ReceivePlayerConnect: guid=912345678901 mtu=1492',
+  'LOG  : Lua f:0> [ZoneDirector][AssignmentDelivery] queuedUnique=7 oldestQueuedMs=2 requested=1 received=2 maxReplyMs=752 missing=8',
+  'waiting for UdpEngine thread termination',
+  'WARN : General f:2 at ConnectedPacket.parse > ReceivePlayerConnect: guid=912345678901 mtu=1492'
+];
+const simulate=list=>analyze(list.map((s,i)=>
+  '[07-04-26 12:24:'+String(i).padStart(2,'0')+'.780] '+
+  (/^(?:LOG|WARN|ERROR)/.test(s)?s:'LOG  : General f:0 st:0> '+s)+'.').join('\n'));
+const [ok,unanswered]=simulate(events);
+strict.equal(ok.status,'Player reply recorded');
+strict.equal(ok.total,1000);
+strict.match(ok.report,/Waiting for player reply = 2000/);
+strict.match(ok.report,/Connection to player reply = 4000/);
+strict.match(ok.report,/Player lookup errors after screen exit = 1\n/);
+strict.match(ok.report,/Longest assignment response including retries \(ms\) = 8234/);
+strict.match(ok.report,/Assignment replies marked missing = 5/);
+strict.match(ok.report,/Player reply to network shutdown = 4000/);
+strict.match(ok.report,/Last assignment sample to network shutdown = 2000/);
+strict.doesNotMatch(JSON.stringify([ok,unanswered]),/839044|912345|guid|1492|12:24|OtherMod|8136/);
+strict.equal(unanswered.status,'Network stopped before a recorded player reply');
+strict.match(unanswered.report,/Player wait to network shutdown = 3000/);
+strict.doesNotMatch(unanswered.report,/assignment|lookup|Connection to player reply/);
+strict.equal(simulate(events.slice(0,3))[0].status,'Player reply absent from this log');
+strict.equal(simulate(events.slice(0,2))[0].status,'Loading screen closed');
 console.log('Join report tests passed');

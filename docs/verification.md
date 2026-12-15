@@ -2,6 +2,14 @@
 
 We report the two game builds separately. The local tests used Linux x64, a Ryzen 9 9950X3D, 64 GB of RAM, an RTX 5070 Ti and NVMe storage. Steam downloads, network conditions and a different PC can change the results.
 
+## Returning to a crowd on 42.23.0
+
+These observations used the 0.2.0 preview on Linux, a local NoSteam server with 299 modules and Community 0.8.10.16. The observer used the tuned client. The guest used the stock game. Version 0.2.1 adds connection reporting outside the game. These checks do not cover native Windows or live Steam multiplayer.
+
+* **Rapid travel with a second player.** We checked the same guest's position, identity and rendered appearance across 13 completed returns over two visits. The guest was visible on every completed return. One additional trial ended when the guest died. On the final rapid return, the guest was visible after 1.15 seconds. At 3.16 seconds all 40 nearby server zombies matched ready client models.
+* **Horde Master.** In a separate trial before the guest joined, five batches of 100 brought the nearby count to 523 including existing zombies. We saw shadows at first. Of 510 eligible models, 124 had ready data at 0.52 seconds and all 510 at 1.68 seconds. We checked outfits in the captured frames. Loading time varies by system.
+* **Returning to an unloaded area.** Direct entry left 11 live zombies near the center after 19 seconds. After leaving and returning via a point 40 tiles south first, we counted 529 nearby on two visits. These are area counts. They cannot establish individual zombie identity. For staff using the RTS camera, bookmark a clear outer point, let the street load and approach the center in stages. The launcher leaves teleport destinations and player safety rules alone.
+
 ## Project Zomboid 42.23.0
 
 The tuned build pairs [xD3I's 42.23 optimizer](https://github.com/xD3I/PZ_Optimization/releases/tag/b42.23.0-20261214-1517-25212dd7) with [MiniDoraCat 0.3.15](https://github.com/Minidoracat/MinidoracatJavaPatchFor42/releases/tag/client-v0.3.15). The installer accepts revision `bda9fe80f6` by the game JAR's SHA-256. **Use installed Steam files without optimizers** starts the same game with a separate YIA profile and no Java agents.

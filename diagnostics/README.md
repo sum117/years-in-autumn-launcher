@@ -12,12 +12,20 @@ Try the first step with an existing log. You can use these tools with the regula
 
 On Linux, the default folders are ~/Zomboid/Logs and ~/.local/share/YearsInAutumn/player/Logs. Use your actual game cache folder if you moved it.
 
-In Join report 2, open **Show detailed timings** to see extra steps. Saving the report includes all steps. The report contains fixed labels, counts and time intervals. Some intervals overlap. A missing interval means the log does not have both markers. The timer stops when the loading screen closes. Let us know if the world stayed frozen after that. Loading Lua can include other work such as scanning mods and reading item definitions. The launcher records extra steps in its own join-times.txt.
+In Join report 3, open **Show detailed timings** to see extra steps. Saving the report includes all steps. The report contains fixed labels, counts and time intervals. Some intervals overlap. A missing interval means the log does not have both markers. The timer stops when the loading screen closes. Let us know if the world stayed frozen after that. Loading Lua can include other work such as scanning mods and reading item definitions. The launcher records extra steps in its own join-times.txt.
 
 * Startup mods through translations includes language files and fonts. Earlier reports called this entire interval Startup mod scan.
 * The last texture pack and first Lua message are clues to where a wait occurred. A message does not tell us when an operation began. The gap after a mod entry can include disk access, file processing and other work.
 * Game loaded to screen exit can include time waiting for Click to Start. Workshop checks and downloads are counted separately when the game logs those messages.
 * Animation file warnings can include optional mod folders that do not exist. A high count alone does not mean the game is broken.
+
+### If the loading screen closed but the world never opened
+
+Check the affected attempt. **Player reply recorded** means the game logged a response to the player connection. The timer above it still ends at loading screen exit. An incomplete log can omit the reply. A network shutdown can also occur on a normal quit.
+
+If Zone Director wrote a sample, the summary shows the last recorded queue length, the longest response time including retries, and how many replies reported a missing assignment. The last two counters can span visits. They cannot establish packet loss. Player lookup errors can appear on successful joins as well.
+
+For a disconnect, include the approximate time with your time zone and what the game displayed. Never send a password, a connection ID, or the original log.
 
 ## 2. Optional Windows recording on a future join
 

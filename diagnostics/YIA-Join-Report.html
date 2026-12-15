@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Years in Autumn · Join report 2</title>
+<title>Years in Autumn · Join report 3</title>
 <style>
 :root { color-scheme:dark; --text:#f2efdf; --gold:#efb454; --muted:#bfbea9; --divider:#404436; --panel:#20241c }
 * { box-sizing:border-box }
@@ -27,6 +27,7 @@ button:hover { border-color:var(--gold) } button.primary { border:0 }
 details { font-size:14px; margin:16px 0 } summary { cursor:pointer; color:var(--text) }
 code { display:block; font:13px/1.5 ui-monospace,monospace; padding:7px 10px; color:var(--text); background:var(--panel); overflow-wrap:anywhere; margin:5px 0 9px; border-radius:4px }
 #error { color:#ffc27f } #report { margin-top:22px; border-top:1px solid var(--divider); padding-top:14px }
+#attempt { max-width:100%; min-width:0 }
 .bar,.actions { flex-wrap:wrap; justify-content:space-between }
 #total { color:var(--gold); font-size:22px; font-weight:680 }
 .row { display:grid; grid-template-columns:minmax(200px,1fr) 35% 78px; padding:6px 0; border-bottom:1px solid var(--divider); font-size:14px }
@@ -44,8 +45,8 @@ code { display:block; font:13px/1.5 ui-monospace,monospace; padding:7px 10px; co
 <body><main>
 <header><svg aria-hidden="true" viewBox="0 0 40 44" fill="currentColor"><path d="M20 1 25 12 30 9 29 20 38 15 36 22 40 24 29 32 31 36 21 34 22 43 18 43 19 34 9 36 11 32 0 24 4 22 2 15 11 20 10 9 15 12Z"/></svg>Years in Autumn</header>
 <h1>Where did the wait go?</h1>
-<small>Join report 2 · Steam and YIA launcher</small>
-<p>Open a Project Zomboid debug log from a slow join. This page works offline. Your log stays on this computer.</p>
+<small>Join report 3 · Steam and YIA launcher</small>
+<p>Open a Project Zomboid debug log from a slow join or a disconnect. This page works offline. Your log stays on this computer.</p>
 <label id="zone"><input type="file" id="file" accept=".txt,text/plain" aria-label="Choose a timestamped Project Zomboid debug log">
 <b>Choose a debug log</b><span>Or drop one file ending in _DebugLog.txt here</span></label>
 <div id="error" role="alert"></div>
@@ -59,10 +60,11 @@ Linux folders<code>~/Zomboid/Logs<br>~/.local/share/YearsInAutumn/player/Logs</c
 <section id="report" hidden>
 <div class="bar"><div id="total"></div><select id="attempt" aria-label="Choose a connection attempt"></select></div>
 <p id="state"></p>
+<p id="connection" hidden></p>
 <div id="chart"></div>
 <details id="more"><summary>Show detailed timings</summary><div id="detail"></div></details>
 <small>Each row measures the time between two log entries. Times overlap, so don't add the rows together. A long gap between messages may also include waiting for player input.</small>
-<h2>Share just the timings</h2>
+<h2>Share the summary</h2>
 <p>The first Lua message is a timing clue. Lua can be running before the first message. The end of loading may include waiting at Click to Start.</p>
 <p>Check the text below before sending it to the team. Keep the original log private. Include whether the game and Workshop are on an SSD or a hard drive if you know.</p>
 <textarea id="plain" readonly spellcheck="false" aria-label="Timing report to share"></textarea>
@@ -140,7 +142,27 @@ function analyze(text) {
       attempt.connect=time;
       continue;
     }
-    if (!attempt || attempt.exit || attempt.failure) continue;
+    if (!attempt || attempt.failure || attempt.shutdown) continue;
+    if (attempt.exit) {
+      // A client can leave GameLoadingState before its own player has connected.
+      // A network shutdown can also be an ordinary quit. Never infer a cause from it.
+      if (type==='Multiplayer' && m[8]==='ERROR' && msg==='player is not found' &&
+          /\bat Player\.isConsistent\s*>/.test(m[0].slice(0,m[0].indexOf('>')+1))) {
+        attempt.lookups=(attempt.lookups??0)+1;
+      }
+      if (type!=='General') continue;
+      if (m[8]==='WARN' && /^ReceivePlayerConnect: guid=-?\d+ mtu=\d+$/.test(msg) &&
+          /\bat ConnectedPacket\.parse\s*>/.test(m[0].slice(0,m[0].indexOf('>')+1))) {
+        attempt.reply ??= time;
+      }
+      if (m[8]!=='LOG') continue;
+      if (msg==='Waiting for player-connect response from server' && !attempt.reply) attempt.wait ??= time;
+      if (msg==='waiting for UdpEngine thread termination') attempt.shutdown=time;
+      if (msg==='STATE: yield zombie.gameStates.IngameState') attempt.yielded ??= time;
+      const delivery=/^(?:\[ZoneDirector\]\s+)?\[ZoneDirector\]\[AssignmentDelivery\] queuedUnique=(\d{1,9}) oldestQueuedMs=\d+ requested=\d+ received=\d+ maxReplyMs=(\d{1,9}) missing=(\d{1,9})\b/.exec(msg);
+      if (delivery) attempt.assignments={time,queued:+delivery[1],highest:+delivery[2],missing:+delivery[3]};
+      continue;
+    }
     if ((type==='Multiplayer' && msg.startsWith('ReceiveAccessDenied:')) ||
         (type==='General' && msg==='ConnectToServerState: Fail')) {
       attempt.failure=time;
@@ -224,7 +246,14 @@ function analyze(text) {
     add('World events to object setup',a.events,a.objects);
     add('Final asset wait',a.assets,a.assetsDone);
     add('Game loaded to screen exit',a.loaded,a.exit);
+    add('Loading screen exit to player reply',a.exit,a.reply);
+    add('Waiting for player reply',a.wait,a.reply);
+    add('Connection to player reply',a.connect,a.reply);
     const summary=rows.length;
+    add('Player reply to gameplay state yield',a.reply,a.yielded);
+    add('Player reply to network shutdown',a.reply,a.shutdown);
+    if (!a.reply) add('Player wait to network shutdown',a.wait,a.shutdown);
+    add('Last assignment sample to network shutdown',a.assignments?.time,a.shutdown);
     add('First log to startup mods',boot.first,boot.mods);
     add('Startup mods to translations',boot.mods,boot.translations);
     add('Translations and fonts to UI textures',boot.translations,boot.ui);
@@ -256,8 +285,17 @@ function analyze(text) {
     add('Final assets done to game loaded',a.assetsDone,a.loaded);
     add('Connection to game loaded',a.connect,a.loaded);
     const total=a.exit && a.exit>=(a.login??a.connect) ? a.exit-(a.login??a.connect) : null;
-    const status=a.exit?'Loading screen closed':a.failure?'Connection stopped':a.connect||a.login?'Partial join':'Startup only';
+    const connection=a.reply?'Player reply recorded':a.wait?
+      (a.shutdown?'Network stopped before a recorded player reply':'Player reply absent from this log'):'';
+    const status=connection || (a.exit?'Loading screen closed':a.failure?'Connection stopped':a.connect||a.login?'Partial join':'Startup only');
     const counts=a.connect?['Server mod entries = '+a.count,'Override notices = '+a.overrides,'Workshop item checks seen = '+a.items]:[];
+    if (a.shutdown) counts.push('Network shutdown recorded. This can include a normal quit.');
+    if (a.lookups) counts.push('Player lookup errors after screen exit = '+a.lookups);
+    if (a.assignments) counts.push('Zone Director, last recorded sample',
+      'Queued assignments = '+a.assignments.queued,
+      'Longest assignment response including retries (ms) = '+a.assignments.highest,
+      'Assignment replies marked missing = '+a.assignments.missing,
+      'Assignment counters can span visits. They do not measure packet loss.');
     if (boot.mods) counts.push('Startup mod entries = '+boot.local);
     if (a.items || a.readyItems) counts.push('Workshop ready notices = '+a.readyItems, 'Workshop download requests seen = '+a.downloads);
     if (a.count) counts.push('Animation file warnings = '+a.animFails);
@@ -266,9 +304,11 @@ function analyze(text) {
         'Longest mod gap follows entry = '+a.gapIndex);
       add('Longest time between mod entries',0,a.longestGap);
     }
-    const report=['Years in Autumn | Join report 2', 'Attempt '+(index+1)+' of '+attempts.length+' | '+status,...counts,
+    const report=['Years in Autumn | Join report 3', 'Attempt '+(index+1)+' of '+attempts.length+' | '+status,...counts,
       'Intervals in milliseconds. Some intervals overlap.', ...rows.map(([name,ms])=>name+' = '+ms)].join('\n');
-    return {rows,summary,status,total,login:!!a.login,report,mods:a.count};
+    const note=a.reply && a.reply>=a.exit ? 'Player reply recorded '+((a.reply-a.exit)/1000).toFixed(2)+' s after the loading screen closed.' :
+      connection ? connection+'. The log alone cannot explain a disconnect.' : '';
+    return {rows,summary,status,connection,note,total,login:!!a.login,report,mods:a.count};
   }
   if (!attempts.length && (boot.lua || boot.menu || boot.mods)) begin();
   return attempts.map(make);
@@ -286,6 +326,8 @@ if (typeof document!=='undefined') {
     el('total').textContent=total==null ? status : nice(total)+(login?' from login':' from connection');
     el('state').textContent=(mods?mods+(mods===1?' server mod entry. ':' server mod entries. '):'')+
       (total==null?'The log has no complete join timer. Try another log or attempt.':'Timer ends when the loading screen closes.');
+    el('connection').hidden=!current.note;
+    el('connection').textContent=current.note;
     const max=Math.max(1,...rows.map(r=>r[1]));
     el('chart').replaceChildren();
     el('detail').replaceChildren();
@@ -324,7 +366,8 @@ if (typeof document!=='undefined') {
       list.replaceChildren();
       let best=reports.length-1;
       reports.forEach((r,i)=>{
-        list.add(new Option('Attempt '+(i+1)+' · '+r.status,String(i)));
+        const label=r.connection ? (r.connection==='Player reply recorded'?'Reply seen':'No reply in log') : r.status;
+        list.add(new Option('Attempt '+(i+1)+' · '+label,String(i)));
         if (r.total!=null) best=i;
       });
       list.selectedIndex=best;
@@ -342,7 +385,7 @@ if (typeof document!=='undefined') {
   el('copy').onclick=async()=>{
     try {
       await navigator.clipboard.writeText(el('plain').value);
-      el('feedback').textContent='Timings copied.';
+      el('feedback').textContent='Summary copied.';
     } catch {
       el('plain').select();
       el('feedback').textContent='Text selected. Press Ctrl+C to copy.';

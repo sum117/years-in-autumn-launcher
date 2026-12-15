@@ -121,7 +121,7 @@ def pack(target, entries):
 
 def pack_diagnostics():
     """Keep the optional support tools separate from both game launchers."""
-    name = 'YIA-Join-Tools-2.zip'
+    name = 'YIA-Join-Tools-3.zip'
     dest = DEST/name
     files = {
         'Read-me-first.txt': 'README.md',
@@ -148,7 +148,7 @@ def main():
     if args.diagnostics_only:
         DEST.mkdir(exist_ok=True)
         checksum = pack_diagnostics()
-        (DEST/'YIA-Join-Tools-2.sha256').write_bytes(checksum.encode('ascii'))
+        (DEST/'YIA-Join-Tools-3.sha256').write_bytes(checksum.encode('ascii'))
         print(checksum,end='')
         return
     require(re.fullmatch(r'\d+\.\d+\.\d+',VERSION),'Use a three-part release number')

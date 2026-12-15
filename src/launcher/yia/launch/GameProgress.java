@@ -128,6 +128,8 @@ final class GameProgress {
     private void newAttempt() {
         if (!closed && samples!=null) samples=samples.onConnection();
         durations.retry();
+        playerWait = playerReply = -1;
+        networkStopped = false;
         modCount = workshopChecks = 0;
         repeated.clear();
         incompleteLogin=false;
@@ -141,6 +143,8 @@ final class GameProgress {
     private long textureLimit=-1;
     private final List<String> stages = new ArrayList<>();
     private long connectedAt = -1, connectedFor = -1;
+    private long playerWait = -1, playerReply = -1;
+    private boolean networkStopped;
     private boolean interfaceOff;
     boolean viewInterfaceOff() { return interfaceOff; }
     private boolean attempted;
@@ -215,6 +219,13 @@ final class GameProgress {
         if (!closed && !inWorld) save(lastStage);
     }
 
+    private String playerStatus() {
+        if (playerReply >= 0) return "Player reply recorded";
+        if (playerWait < 0) return "Loading screen closed";
+        return networkStopped ? "Network stopped before a recorded player reply" :
+                closed ? "Game closed before a recorded player reply" : "Waiting for player reply";
+    }
+
     private void save(String end) {
         if (report==null || !(attempted || joining)) return;
         String summary = "Years in Autumn  |  Build " + build.version +
@@ -229,6 +240,8 @@ final class GameProgress {
                 (texturePeak<0 ? "" : "Peak texture pipeline memory observed (MiB) = "+(texturePeak>>20)+"\n")+
                 (inWorld && connectedFor>=0 ? "Last connection to loading screen exit (ms) = "+connectedFor+"\n" : "")+
                 (interfaceOff ? "ViewpointUI disabled itself. Check the Viewpoint and Interface add-on versions.\n" : "")+
+                (playerWait >= 0 && playerReply >= playerWait ?
+                        "Waiting for player reply (ms) = "+(playerReply-playerWait)+"\n" : "")+
                 durations.report()+
                 "\nElapsed ms\tStage\n0\tLaunch requested\n"+String.join("\n",stages)+"\n"+
                 (samples==null ? "" : samples.report());
@@ -247,6 +260,7 @@ final class GameProgress {
         closed=true;
         if (samples!=null) samples.close();
         if ((attempted || joining) && !inWorld) save("Game closed before a loading screen exit");
+        if (inWorld && playerWait >= 0 && playerReply < 0) save(playerStatus());
         if (writer!=null) {
             writer.shutdown();
             try {
@@ -264,6 +278,18 @@ final class GameProgress {
     }
 
     synchronized void line(String line) {
+        // The loading screen exits before the local player handshake. Keep its timer
+        // separate and never save the connection identifier in the game's reply.
+        if (inWorld && !networkStopped && playerReply < 0 && line.startsWith("WARN : General ")) {
+            int marker = line.indexOf("> ");
+            if (marker >= 0 && line.substring(0,marker).stripTrailing().endsWith(" at ConnectedPacket.parse")
+                    && line.substring(marker+2).matches("ReceivePlayerConnect: guid=-?[0-9]+ mtu=[0-9]+\\.?")) {
+                playerReply=elapsed();
+                mark("Player reply recorded");
+                save(playerStatus());
+            }
+            return;
+        }
         if (!line.startsWith("LOG  : ") && !line.startsWith("WARN : Multiplayer ")) return;
         int cut = line.indexOf("> ");
         if (cut < 0) return;
@@ -298,11 +324,25 @@ final class GameProgress {
             return;
         }
         if (!line.startsWith("LOG  : General ")) return;
+        if (inWorld && !networkStopped) {
+            if (playerWait < 0 && playerReply < 0 && message.equals("Waiting for player-connect response from server")) {
+                playerWait=elapsed();
+                mark("Waiting for player reply");
+                save(playerStatus());
+                return;
+            }
+            if (message.equals("waiting for UdpEngine thread termination")) {
+                networkStopped=true;
+                mark("Network shutdown recorded (also occurs on normal quit)");
+                save(playerStatus());
+                return;
+            }
+        }
         if (!interfaceOff && message.equals("[ViewpointUI] Viewpoint changed; the interface stays off")) {
             // Report the add-on's own decision. Never enable or edit third-party code.
             interfaceOff=true;
             milestone("ViewpointUI is off", "Check the Interface add-on version");
-            save(inWorld ? "Loading screen closed" : "Check the optional Interface add-on");
+            save(inWorld ? playerStatus() : "Check the optional Interface add-on");
             return;
         }
         if (!inWorld && message.startsWith("[MinidoracatJavaPatch][TexPipelineGuard] ")) {

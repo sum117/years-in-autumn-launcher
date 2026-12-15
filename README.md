@@ -2,9 +2,9 @@
 
 A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
 
-**Preview 0.2.0** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
+**Preview 0.2.1** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
 
-[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.0/YIA-0.2.0-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.0/YIA-0.2.0-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.0/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
+[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/YIA-0.2.1-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/YIA-0.2.1-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
 
 ### Choose a client
 
@@ -89,9 +89,9 @@ Use Steam's normal launch choice. The launcher leaves Steam's settings alone. In
 
 ## What changes
 
-* The launcher builds a local client from your installed game and verified upstream packages. See the version-specific locks for [42.23.0](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.0/resources/profiles/42.23.0/packages.lock) and [42.22.2](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.0/resources/profiles/packages.lock). Both specify the PZ Optimization, MiniDoraCat and ASM files, including exact release URLs, sizes and SHA-256 digests.
+* The launcher builds a local client from your installed game and verified upstream packages. See the version-specific locks for [42.23.0](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/resources/profiles/42.23.0/packages.lock) and [42.22.2](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/resources/profiles/packages.lock). Both specify the PZ Optimization, MiniDoraCat and ASM files, including exact release URLs, sizes and SHA-256 digests.
 * On 42.23.0 the launcher loads [MiniDoraCat 0.3.15](https://github.com/Minidoracat/MinidoracatJavaPatchFor42/releases/tag/client-v0.3.15) core and Standard, the YIA bridge, then [xD3I’s PZ Optimization](https://github.com/xD3I/PZ_Optimization). Setup merges the 12 classes they share on your PC. On 42.23, if the operating system reports less than 30 GiB of physical RAM, YIA uses MiniDoraCat’s 64 MiB texture wait threshold. Otherwise it uses 4 GiB. This allows room for hardware reservations on 32 GB PCs. This setting is independent of the heap slider. The 42.22.2 build uses MiniDoraCat 0.3.9 and merges 10 classes. Both builds preserve the game’s model selection, object synchronization and Lua checksums. Full Lua zombie updates let [Horde Master](https://steamcommunity.com/sharedfiles/filedetails/?id=3838749657) orders reach the simulation.
-* Verification checks all runtime files against the [42.23.0 reference](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.0/resources/profiles/42.23.0/reference.properties) (2,018 files) or the [42.22.2 reference](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.0/resources/profiles/reference.properties) (1,876 files). It also checks the generated loading classes, agent order and 66 settings with both frame limits. On 42.23 it checks a 67th setting for texture memory and loads all 22 MiniDoraCat targets. The earlier build checks all 19 targets for that version.
+* Verification checks all runtime files against the [42.23.0 reference](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/resources/profiles/42.23.0/reference.properties) (2,018 files) or the [42.22.2 reference](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/resources/profiles/reference.properties) (1,876 files). It also checks the generated loading classes, agent order and 66 settings with both frame limits. On 42.23 it checks a 67th setting for texture memory and loads all 22 MiniDoraCat targets. The earlier build checks all 19 targets for that version.
 * While the game loads, YIA avoids repeated item searches and resolves each nonempty Lua folder’s parent once. After the game resolves the installed files, up to three workers prepare the selected Lua scripts. One worker can also read ahead up to 64 MiB of item definitions. The game still reads the current files. The parser reuses small buffers and avoids creating one string for each line of a definition. Normal script execution, order, Workshop updates and checksums stay under game control. Eligible unmasked PNGs use the game's native decoder. Other formats use the original decoder.
 * Setup shows transfer progress, the number of files found during the scan and the number copied. During play the launcher reports engine stages, mod entries and counts of processed definitions and Lua files. The YIA banner sits behind the game's loading messages. Login, Workshop prompts and error handling remain in the game. The display fix keeps the view cone aligned when you enlarge a small game window.
 * Your saved FPS limit stays in effect unless you choose **Uncap FPS**. Uncapping can increase power use and temperatures. On the tested Linux Ryzen 9 9950X3D topology the game uses the cores sharing 96 MiB of L3 cache. Other layouts keep the system's CPU assignment.
@@ -122,7 +122,7 @@ The first 42.23.0 launch carries over your RAM slider choice. Select your FPS an
 
 ### If loading is slow
 
-**Using the regular Steam game?** [Download YIA Join Tools 2](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.0/YIA-Join-Tools-2.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.0/diagnostics/README.md) and review the output before sharing.
+**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/diagnostics/README.md) and review the output before sharing.
 
 While the game loads, the launcher shows elapsed time from the launch request. After five seconds without a new progress update it also shows how long ago it saw one. A long gap can mean the game is still working, waiting for input or waiting on Steam. Check the game window for prompts.
 
@@ -150,6 +150,12 @@ Sampling stops when the loading screen closes. If you connect again in the same 
 
 The launcher keeps the report on your PC and never uploads it. It uses fixed labels, timings, counts and numeric measurements. It leaves out log lines, account names, passwords, machine names, paths and server addresses. For help, share the report if you wish, together with the platform, the screen that took longest, whether your Workshop library is on an SSD or a hard drive and whether the visit followed an install or update. Keep raw game logs private.
 
+### If the loading screen closes but the world never opens
+
+The loading screen can close before the server replies to your player connection. The launcher's local report now records that reply separately. Join Tools 3 can also read an existing debug log from the regular Steam game. Choose the affected attempt and check **Waiting for player reply**. A missing reply can also mean the log ended early.
+
+A network shutdown occurs on normal exits too. If you disconnected unexpectedly, tell staff the approximate time, time zone, and what the game displayed. Share only the summary after reviewing it. Keep the original log private.
+
 ### Troubleshooting
 
 * **Missing game** — Select Steam's game folder, including its bundled runtime. A folder picker on Linux uses Zenity or KDialog if available. You can always specify `--game`.
@@ -160,6 +166,8 @@ The launcher keeps the report on your PC and never uploads it. It uses fixed lab
 ## Validation and limits
 
 **42.23.0 preview.** On Linux the tuned client created a character, returned to the same world, walked and completed three Horde Master Hold and Release cycles with 32 selected zombies. We checked the first-person view and inventory with ZombieBuddy 2.3.4 and Viewpoint 0.1.7.1. Windows package checks used Wine. Native Windows gameplay and live Steam joins remain unverified. See [what we tested](docs/verification.md).
+
+[Rapid travel and crowd checks](docs/verification.md#returning-to-a-crowd-on-42230) covered 13 completed two-player returns and a separate 500-zombie spawn on Linux. We saw temporary shadows. Waiting for outfits to load helped when the server already had a live crowd. On return to an unloaded street, staff had better results approaching from outside the crowd.
 
 **Earlier 42.22.2 results.** In [six paired repeat joins](docs/verification.md#stock-game-and-yia-auto) with 300 server mods on a local Linux server, the median time from launch to a responsive world was **112 seconds on stock and 48 seconds with YIA**. Both clients used a 6 GiB heap limit and four CPU threads. YIA used more memory overall. Median peak resident memory rose from 7.1 to 9.5 GiB. The tests exclude installation, Steam and Workshop transfers. Your wait depends on which stages take longest on your PC.
 
@@ -182,9 +190,9 @@ python3 scripts/build.py --test
 python3 scripts/package.py --offline
 ```
 
-Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.0-windows-x64.zip -Algorithm SHA256` with the Windows entry.
+Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.1-windows-x64.zip -Algorithm SHA256` with the Windows entry.
 
-Join Tools 2 is included in the release checksums. To build just the ZIP and checksum with Python, run `python3 scripts/package.py --diagnostics-only`. This step works offline.
+Join Tools 3 is included in the release checksums. To build just the ZIP and checksum with Python, run `python3 scripts/package.py --diagnostics-only`. This step works offline.
 
 The diagnostic tools have separate tests with synthetic data. Run `node tests/JoinReportTest.cjs` in Node.js 18+ and `pwsh -NoProfile -File tests/JoinSamplerTest.ps1` in PowerShell 7. The sampler uses simulated counters in these tests.
 
