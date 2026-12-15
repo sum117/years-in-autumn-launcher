@@ -289,3 +289,21 @@ The preview includes a display fix checked in 26 camera directions after resizin
 Build the launcher and run the tests as described in the [README](../README.md#build-from-source). Setup verifies the game and four pinned packages, the generated classes and both frame-limit profiles. **Settings → Verify** repeats the checks on an installed client. The public tests use synthetic inputs and the build has no dependency on a private server.
 
 For a personal comparison, keep the game, mod order, Workshop state, memory limit and frame cap unchanged. Alternate runs with **Use YIA loading and display fixes** enabled and disabled. Avoid changing the game window size with that setting off. Save each local timing report separately as the next visit replaces it. Compare the same stages, including the full launch time. With the extra fixes off, several intermediate stages have no markers. Report Workshop transfers separately. For FPS, use the same position, camera, zoom, graphics settings and nearby crowd. Record frame times as well as averages.
+
+
+## Windows installer
+
+Build 42.23.0 on Windows places its native libraries next to `ProjectZomboid64.exe`. Confirmed against the [Windows depot](https://steamdb.info/depot/108604/) and a player’s file listing. The 0.2.1 installer expected a Linux-style `natives` folder. On a Linux test host with the matching 42.23.0 JAR, both Lua files and 17 stand-in DLLs, the released installer copied only `steam_api64.dll` before reporting missing game files.
+
+The corrected copy step reproduced the 17 files exactly and excluded unrelated DLLs, logs, configuration, the original game executable and ZombieBuddy files. The test uses placeholder libraries. It cannot demonstrate loading them, Steam authentication, or gameplay on Windows. The game JAR hash, optimizer inputs, agent order and server checksum policy are unchanged.
+
+### Windows 0.2.1 report
+
+A player reported a VirusTotal detection from Trapmine on the unsigned Windows 0.2.1 bootstrap. The [file report](https://www.virustotal.com/gui/file/952bfce6cafddb004178bca696ea197a1247498d7e5861c273babff37f37c66b/detection) refers to the extracted executable. We checked it against a fresh download from GitHub.
+
+| 0.2.1 file | SHA-256 |
+| --- | --- |
+| Windows x64 ZIP | `983178ddbbf79180ac88a591c9edd723a93267754fcddb4a3edb89f638f64a2d` |
+| YIA.exe | `952bfce6cafddb004178bca696ea197a1247498d7e5861c273babff37f37c66b` |
+
+A matching digest identifies the release file. It cannot establish safety. We have no vendor verdict resolving the report. Leave antivirus protection enabled. If there is a warning, stop and use the normal Steam game while it is investigated. The installer fix addresses missing game files only.

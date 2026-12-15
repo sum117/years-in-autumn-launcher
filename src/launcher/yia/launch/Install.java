@@ -67,14 +67,22 @@ final class Install {
     // The original Steam installation stays untouched. Copy only the game's data and native
     // runtime. The game continues to resolve its Workshop items via Steam on each connection.
     void stock(Path target) throws IOException {
+        copyStock(target, Profile.WINDOWS);
+        require(digest(target.resolve(Profile.GAME_JAR)).equals(build.hash()),
+                "The game changed during setup. Check the Steam version and try again.");
+    }
+
+    void copyStock(Path target, boolean windows) throws IOException {
+        GameFiles.verify(steam, windows, "Verify Project Zomboid in Steam.");
         progress.stage("Reading your Steam installation", "Finding the game assets");
         var files = new ArrayList<Path>();
         var dirs = new ArrayList<Path>();
         long[] bytes = {0};
-        for (String name : List.of("media", "natives", "linux64", "win64", Profile.GAME_JAR, "stdlib.lbc",
-                "stdlib.lua", "steam_appid.txt", "steam_api64.dll")) {
+        for (String name : GameFiles.inputs(windows)) {
             Path base = steam.resolve(name);
             if (!Files.exists(base, NOFOLLOW_LINKS)) continue;
+            if (!name.equals("media") && !name.equals("natives") && !name.equals("linux64"))
+                require(Files.isRegularFile(base, NOFOLLOW_LINKS), "Invalid game file " + name + ".");
             Files.walkFileTree(base, new SimpleFileVisitor<>() {
                 @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes a) throws IOException {
                     checkCancelled();
@@ -122,10 +130,7 @@ final class Install {
         Path appId = target.resolve("steam_appid.txt");
         if (Files.exists(appId)) require("108600".equals(Files.readString(appId).strip()), "Wrong Steam application.");
         else Files.writeString(appId, "108600\n", StandardOpenOption.CREATE_NEW);
-        require(Files.isDirectory(target.resolve("natives")) && Files.isRegularFile(target.resolve("stdlib.lbc")),
-                "Game files are missing. Verify Project Zomboid in Steam.");
-        require(digest(target.resolve(Profile.GAME_JAR)).equals(build.hash()),
-                "The game changed during setup. Check the Steam version and try again.");
+        GameFiles.verify(target, windows, "Repair the YIA client.");
     }
 
     void run(List<String> cmd, Path cwd, String step) throws IOException, InterruptedException {
@@ -209,6 +214,7 @@ final class Install {
     Path setup(boolean online) throws IOException, InterruptedException {
         require(build.tuned(),"A tuned game is required for setup.");
         build.validate(steam);
+        GameFiles.verify(steam, Profile.WINDOWS, "Verify Project Zomboid in Steam.");
         directory(root);
         directory(profile);
         directory(profile.resolve("home"));

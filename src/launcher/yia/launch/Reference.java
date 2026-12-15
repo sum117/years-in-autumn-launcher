@@ -38,6 +38,7 @@ final class Reference {
 
     static void verify(Path game, Progress progress, GameBuild build) throws IOException {
         progress.stage("Checking the client", "Game files, optimizer classes and shaders");
+        GameFiles.verify(game, Profile.WINDOWS, "Repair the YIA client.");
         var reference = properties(build.resourceName("reference.properties"));
         verifyProfile(reference,build);
         var hashes = new TreeMap<String, String>();

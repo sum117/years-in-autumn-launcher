@@ -2,9 +2,13 @@
 
 A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
 
-**Preview 0.2.1** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
+**Preview 0.2.2** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
 
-[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/YIA-0.2.1-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/YIA-0.2.1-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
+[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-0.2.2-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-0.2.2-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
+
+**Windows setup** — Preview 0.2.1 can report missing game files on a complete Windows installation. The fix recognizes the game DLLs next to `ProjectZomboid64.exe`. Leave the files where Steam installed them. If you have an older generated copy, use **Repair** in Settings. Windows testing so far covers setup with a simulated file layout. A native Windows playtest is pending.
+
+**Security** — Windows builds are unsigned. A player reported a Trapmine detection on the 0.2.1 executable. The file hash matches the published build. The detection is unresolved. Keep protection enabled and use regular Steam if a file is flagged. See [verification notes](docs/verification.md#windows-installer).
 
 ### Choose a client
 
@@ -118,13 +122,13 @@ The first 42.23.0 launch carries over your RAM slider choice. Select your FPS an
 
 * **Workshop update** — Let Steam finish, then rejoin. Follow any update prompts inside the game. If the server is still on a different revision, check Discord before trying again.
 * **Launcher update** — Close the game and launcher. Keep your current release, then extract the new release into a new folder. Start the new executable and approve setup if its build inputs changed. Each recipe has its own client directory. A new build becomes active after verification succeeds.
-* **Game update** — Let Steam finish. Restart YIA to check the installed build. Choose **Set up and join** if there is a matching profile. For an unsupported game, use **Normal game** until a matching launcher is available. After a Steam repair that changes other assets, choose **Settings → Repair** in tuned mode.
+* **Game update** — Let Steam finish. Restart YIA to check the installed build. Choose **Set up and join** if there is a matching profile. For an unsupported game, use **Normal game** until a matching launcher is available. After a Steam repair that changes other assets, choose **Repair** in Settings in tuned mode.
 * **Verification or repair** — **Verify** checks the tuned copy. In Steam files mode it checks the game version and required files. **Repair** rebuilds it with the locked packages and replaces the current copy for that recipe. If a cached package has an incorrect hash, remove that file from `packages` and retry. Never substitute a different build or edit the expected hashes to clear an error.
 * **Rollback** — On 42.23.0 you can switch to the Steam files option without deleting the tuned client. Turn off **Use YIA loading and display fixes** in Settings or reopen your previous launcher with its matching game version. For regular Steam play, select **Normal game** and restore any launch options you changed. Back up each player folder before deleting launcher data. If power is lost during setup, a temporary folder named `staging-…` can remain. With the game and launcher closed, you can remove an unfinished staging folder or old generated copies under `clients`. Keep the active client and all player folders.
 
 ### If loading is slow
 
-**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.1/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/diagnostics/README.md) and review the output before sharing.
+**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.1/diagnostics/README.md) and review the output before sharing.
 
 While the game loads, the launcher shows elapsed time from the launch request. After five seconds without a new progress update it also shows how long ago it saw one. A long gap can mean the game is still working, waiting for input or waiting on Steam. Check the game window for prompts.
 
@@ -192,7 +196,7 @@ python3 scripts/build.py --test
 python3 scripts/package.py --offline
 ```
 
-Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.1-windows-x64.zip -Algorithm SHA256` with the Windows entry.
+Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.2-windows-x64.zip -Algorithm SHA256` with the Windows entry.
 
 Join Tools 3 is included in the release checksums. To build just the ZIP and checksum with Python, run `python3 scripts/package.py --diagnostics-only`. This step works offline.
 

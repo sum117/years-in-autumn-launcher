@@ -1,6 +1,5 @@
 package yia.launch;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,8 +78,7 @@ enum GameBuild {
     void verifySteam(Path game) throws IOException {
         require(this==STEAM, "Choose the Steam profile.");
         validate(game);
-        require(Files.isDirectory(game.resolve("natives")) && Files.isRegularFile(game.resolve("stdlib.lbc")),
-                "Game files are missing. Verify Project Zomboid in Steam.");
+        GameFiles.verify(game, Profile.WINDOWS, "Verify Project Zomboid in Steam.");
     }
 
     Preferences effective(Preferences saved) {
@@ -108,8 +106,7 @@ enum GameBuild {
                 "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED", "-XX:-OmitStackTraceInFastThrow",
                 "-Xms1g", "-Xmx"+heap.limit()+"m", "-XX:+UseG1GC",
                 "-Dzomboid.steam=1", "-Dzomboid.znetlog=1",
-                "-Djava.library.path="+String.join(File.pathSeparator,
-                        "natives",Profile.WINDOWS ? "win64" : "linux64","."),
+                Profile.WINDOWS ? "-Djava.library.path=." : "-Djava.library.path=natives:linux64:.",
                 "-Duser.home="+profile.resolve("home"),
                 "-cp",Profile.GAME_JAR,Profile.MAIN,"-cachedir="+profile.resolve("player")));
         if (connect) args.addAll(List.of("+connect",Profile.SERVER));

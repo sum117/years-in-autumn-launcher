@@ -31,6 +31,7 @@ public final class LauncherTest {
         try {
             paths(root);
             setupProgress(root);
+            gameFiles(root);
             downloads(root);
             options(root);
             buildSelection(root);
@@ -117,6 +118,8 @@ public final class LauncherTest {
     private static void setupProgress(Path root) throws Exception {
         Path steam = Files.createDirectory(root.resolve("game copy"));
         Path media = Files.createDirectory(steam.resolve("media"));
+        Files.writeString(steam.resolve("stdlib.lua"),"fixture");
+        Files.createDirectory(steam.resolve("natives"));
         Path target = Files.createDirectory(root.resolve("stage"));
         Path app = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         for (int i = 0; i < 1024; i++) Files.createFile(media.resolve("sample " + i));
@@ -127,7 +130,7 @@ public final class LauncherTest {
         });
         // An interrupted scan must end before any game files are copied.
         try {
-            install.stock(target);
+            install.copyStock(target,false);
             throw new AssertionError("A cancelled scan started copying");
         } catch (InterruptedIOException expected) {
             assert stages.contains("1024 game files found");
@@ -137,6 +140,54 @@ public final class LauncherTest {
         try (var files = Files.list(target)) {
             assert files.findAny().isEmpty();
         }
+    }
+
+    private static void gameFiles(Path root) throws Exception {
+        Path steam = Files.createDirectories(root.resolve("Steam Library/steamapps/common/ProjectZomboid"));
+        Files.createDirectory(steam.resolve("media"));
+        Path app = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var install = new Install(steam, root.resolve("layout data"), app, QUIET, GameBuild.CURRENT);
+        // Reproduce the Windows depot without requiring game files or loading native code.
+        var libraries = List.of("bink2w64.dll", "bink64.dll", "fmod.dll", "fmodintegration64.dll",
+                "fmodstudio.dll", "imgui-java64.dll", "jassimp64.dll", "jnidispatch.dll", "Lighting64.dll",
+                "PZBullet64.dll", "PZClipper64.dll", "PZPathFind64.dll", "PZPopMan64.dll", "RakNet64.dll",
+                "steam_api64.dll", "ZNetJNI64.dll", "ZNetNoSteam64.dll");
+        var extras = List.of("ProjectZomboid64.exe", "ZombieBuddy.jar", "zbNative.dll", "unrelated.dll", "imgui.ini");
+        for (String name : libraries) Files.writeString(steam.resolve(name),name);
+        for (String name : extras) Files.writeString(steam.resolve(name),name);
+        for (String name : List.of("stdlib.lua", "stdlib.lbc", Profile.GAME_JAR)) Files.writeString(steam.resolve(name),name);
+        GameFiles.verify(steam,true,"test");
+        rejected(() -> GameFiles.verify(steam,false,"test"));
+        Path target = Files.createDirectory(root.resolve("Windows copy"));
+        install.copyStock(target,true);
+        for (String name : libraries) assert Files.mismatch(steam.resolve(name),target.resolve(name)) == -1;
+        for (String name : extras) assert !Files.exists(target.resolve(name));
+        assert !Files.exists(target.resolve("natives")) && !Files.exists(target.resolve("win64"));
+        assert Files.readString(target.resolve("stdlib.lua")).equals("stdlib.lua");
+        assert Files.readString(target.resolve("steam_appid.txt")).strip().equals("108600");
+        assert !Files.exists(steam.resolve("steam_appid.txt"));
+        Path missing = steam.resolve("PZPathFind64.dll");
+        Files.delete(missing);
+        Path empty = Files.createDirectory(root.resolve("Incomplete game"));
+        try {
+            install.copyStock(empty,true);
+            throw new AssertionError("Accepted missing Windows DLL");
+        } catch (IOException expected) {
+            assert expected.getMessage().contains(missing.getFileName().toString());
+        }
+        try (var entries = Files.list(empty)) { assert entries.findAny().isEmpty(); }
+        if (!Profile.WINDOWS) {
+            Files.createSymbolicLink(missing,steam.resolve("unrelated.dll"));
+            rejected(() -> GameFiles.verify(steam,true,"test"));
+        }
+        Files.createDirectories(steam.resolve("natives"));
+        Files.writeString(steam.resolve("natives/libPZPathFind64.so"),"linux");
+        Path linux = Files.createDirectory(root.resolve("Linux copy"));
+        install.copyStock(linux,false);
+        assert Files.readString(linux.resolve("natives/libPZPathFind64.so")).equals("linux");
+        for (String name : libraries) assert !Files.exists(linux.resolve(name));
+        Files.delete(linux.resolve("stdlib.lua"));
+        rejected(() -> GameFiles.verify(linux,false,"test"));
     }
 
     private static void downloads(Path root) throws Exception {

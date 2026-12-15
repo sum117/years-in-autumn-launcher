@@ -34,7 +34,7 @@ ASSETS.update('profiles/42.23.0/'+name for name in
 MANIFEST = 'META-INF/MANIFEST.MF'
 AGENT = {'Bridge', 'yia/PlainText', 'yia/LoadedLua', 'yia/ModCompile', 'yia/ModFiles', 'yia/Pixels', 'yia/LoadingArt', 'yia/LuaSource', 'yia/ViewpointAudio', 'yia/ViewpointEvents', 'yia/WorkshopSource'}
 TOOL = {'Merge', 'Tune', 'FastJoin', 'Check'}
-UI = {'yia/launch/'+c for c in 'Fileset GameBuild GameMemory GameProgress LoadingStats Preferences Install Main Packages Placement Profile Progress Reference Session Settings Theme Window ZombieBuddy'.split()}
+UI = {'yia/launch/'+c for c in 'Fileset GameBuild GameFiles GameMemory GameProgress LoadingStats Preferences Install Main Packages Placement Profile Progress Reference Session Settings Theme Window ZombieBuddy'.split()}
 
 
 def require(condition, message):

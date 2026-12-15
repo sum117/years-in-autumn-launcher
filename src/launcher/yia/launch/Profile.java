@@ -80,7 +80,7 @@ public final class Profile {
         result.add(java(steam).toString());
         result.addAll(List.of("--enable-native-access=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED",
                 "-XX:-OmitStackTraceInFastThrow",
-                WINDOWS ? "-Djava.library.path=natives/;win64/;." : "-Djava.library.path=linux64/:natives/:."));
+                WINDOWS ? "-Djava.library.path=." : "-Djava.library.path=linux64/:natives/:."));
         result.addAll(lines("tuned.vmargs"));
         result.add("-Djava.awt.headless=true");
         result.add("-Duser.home=" + home);
@@ -116,7 +116,7 @@ public final class Profile {
         var env = builder.environment();
         for (String key : List.of("_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "CLASSPATH")) env.remove(key);
         if (WINDOWS) {
-            env.put("PATH", cwd.resolve("natives") + ";" + cwd.resolve("win64") + ";" + steam.resolve("jre64/bin") +
+            env.put("PATH", cwd.toAbsolutePath() + ";" + steam.resolve("jre64/bin") +
                     ";" + env.getOrDefault("PATH", ""));
         } else {
             String extra = env.getOrDefault("LD_LIBRARY_PATH", "");
