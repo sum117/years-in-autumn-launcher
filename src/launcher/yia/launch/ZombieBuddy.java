@@ -37,6 +37,11 @@ final class ZombieBuddy {
     }
 
     static void append(List<String> args, Path game, Path data) throws IOException {
+        append(args,game,data,GameBuild.LEGACY);
+    }
+
+    static void append(List<String> args, Path game, Path data, GameBuild build) throws IOException {
+        require(build.buddy(), "ZombieBuddy needs a compatible tuned profile.");
         Path input=source(game, Path.of(System.getProperty("user.home")));
         Path parent=data.resolve("packages");
         directory(parent);
@@ -51,12 +56,13 @@ final class ZombieBuddy {
         }
         require(HASH.equals(digest(agent)), "The local ZombieBuddy copy has changed. Check the YIA packages folder.");
         int pos=args.indexOf("-cp");
-        require(pos>0 && args.stream().filter(s -> s.startsWith("-javaagent:")).toList().equals(Profile.AGENTS),
+        require(pos>0 && args.stream().filter(s -> s.startsWith("-javaagent:")).toList().equals(build.agents()),
                 "Expected the verified YIA agents before ZombieBuddy.");
         // Both launchers invoke the JRE directly. Keep the loader's normal approval dialogs.
         int headless=args.indexOf("-Djava.awt.headless=true");
         require(headless>=0,"Unexpected game display settings.");
         args.set(headless,"-Djava.awt.headless=false");
+        if (build==GameBuild.CURRENT) args.add(pos++,"-Dyia.scanWorkshop=true");
         args.add(pos, "-javaagent:"+agent);
     }
 }

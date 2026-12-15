@@ -79,10 +79,10 @@ def test_java():
     if tests.exists():
         shutil.rmtree(tests)
     tests.mkdir()
-    cp = os.pathsep.join(map(str, [BUILD / 'YIA.jar', BUILD / 'agent', tests]))
+    cp = os.pathsep.join(map(str, [BUILD / 'YIA.jar', BUILD / 'agent', tests, *dependencies(True)]))
     run(['javac', '--release', '17', '-encoding', 'UTF-8', '-proc:none', '-cp', cp, '-d', tests,
          *sorted((ROOT / 'tests').rglob('*.java'))])
-    for test in ['LookupTest', 'PlainTextTest', 'yia.PngTest', 'yia.LuaSourceTest', 'yia.DefinitionTest', 'yia.launch.LauncherTest']:
+    for test in ['BridgeTest', 'FileIndexTest', 'LookupTest', 'PlainTextTest', 'yia.PngTest', 'yia.LuaSourceTest', 'yia.ViewpointEventsTest', 'yia.DefinitionTest', 'yia.launch.LauncherTest']:
         run(['java', '-ea', '-Djava.awt.headless=true', '-cp', cp, test])
 
 

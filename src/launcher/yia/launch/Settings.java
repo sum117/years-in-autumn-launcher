@@ -11,14 +11,16 @@ final class Settings {
     enum Action { SAVE, VERIFY, REPAIR, FOLDER, CANCEL }
 
     private final JDialog dialog;
+    private final GameBuild build;
     private final JSlider memory;
     private final JLabel amount, hint;
-    private final JCheckBox cap, quick, buddy;
+    private final JCheckBox cap, quick, buddy, plain;
     private final long ram = Main.memory();
     private boolean automatic;
     private Action action=Action.CANCEL;
 
-    Settings(JFrame parent, Theme theme, Preferences values, Runnable workshop) {
+    Settings(JFrame parent, Theme theme, Preferences values, GameBuild build, Runnable workshop) {
+        this.build=build;
         dialog=new JDialog(parent, "Client settings", true);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         var body=panel(new BorderLayout(0,15));
@@ -28,7 +30,7 @@ final class Settings {
         title.add(theme.label("Client settings",32,TEXT),BorderLayout.WEST);
         var version=Settings.class.getPackage().getImplementationVersion();
         if (version==null) version="DEV";
-        title.add(theme.label("YIA "+version+"     /     BUILD "+Profile.BUILD,17,ACCENT),BorderLayout.EAST);
+        title.add(theme.label("YIA "+version+"     /     BUILD "+build.version,17,ACCENT),BorderLayout.EAST);
         body.add(title,BorderLayout.NORTH);
 
         var controls=panel(new GridLayout(0,1,0,6));
@@ -63,31 +65,60 @@ final class Settings {
         range.add(theme.label(label(memory.getMaximum()),17,ACCENT),BorderLayout.EAST);
         heap.add(range,BorderLayout.CENTER);
         heap.add(hint,BorderLayout.SOUTH);
-        update();
         section.add(heap,BorderLayout.NORTH);
 
         cap=check(theme,"Uncap FPS in the game",values.unlimited());
         quick=check(theme,"Use YIA loading and display fixes",values.fast());
         buddy=check(theme,"Load installed ZombieBuddy "+ZombieBuddy.VERSION,values.buddy());
+        plain=check(theme,"Use installed Steam files without optimizers",values.plain());
+        if (build==GameBuild.CURRENT) {
+            controls.add(plain);
+            cap.setEnabled(!plain.isSelected());
+            quick.setEnabled(!plain.isSelected());
+            buddy.setEnabled(!plain.isSelected());
+            plain.addItemListener(e->{
+                cap.setEnabled(!plain.isSelected());
+                quick.setEnabled(!plain.isSelected());
+                buddy.setEnabled(!plain.isSelected());
+                update();
+            });
+        }
         controls.add(cap);
         controls.add(quick);
         var mods=panel(new BorderLayout(15,0));
         mods.add(buddy,BorderLayout.CENTER);
         mods.add(theme.link("Workshop",workshop),BorderLayout.EAST);
-        controls.add(mods);
-        section.add(controls,BorderLayout.CENTER);
+        if (build.buddy()) controls.add(mods);
         var help=panel(new GridLayout(0,1,0,1));
-        help.add(theme.label("Open Mods in the tuned menu to enable Viewpoint and add-ons.",17,MUTED));
-        help.add(theme.label("Only approve Java mods you trust. They run with your account’s permissions.",17,MUTED));
+        section.add(controls,BorderLayout.CENTER);
+        if (build==GameBuild.LEGACY) {
+            help.add(theme.label("Open Mods in the tuned menu to enable Viewpoint and add-ons.",17,MUTED));
+            help.add(theme.label("Only approve Java mods you trust. They run with your account’s permissions.",17,MUTED));
+        } else {
+            help.add(theme.label("Only approve trusted Java mods that support your game version.",17,MUTED));
+            var mode=theme.label("",17,MUTED);
+            Runnable explain=()->{
+                boolean missing=buddy.isSelected() && !quick.isSelected() && !plain.isSelected();
+                mode.setText(missing ? "Turn on YIA fixes for Viewpoint 0.1.7.1 building controls."
+                        : "Steam mode uses its own profile and keeps your saved FPS limit.");
+                mode.setForeground(missing ? GOLD : MUTED);
+            };
+            for (var option : new JCheckBox[]{buddy,quick,plain}) option.addItemListener(e->explain.run());
+            explain.run();
+            help.add(mode);
+        }
         section.add(help,BorderLayout.SOUTH);
+        update();
         body.add(section,BorderLayout.CENTER);
 
         var footer=panel(new BorderLayout(22,0));
         var tools=panel(new FlowLayout(FlowLayout.LEFT,0,0));
         tools.add(theme.link("Verify",()->finish(Action.VERIFY)));
         tools.add(Box.createHorizontalStrut(18));
-        tools.add(theme.link("Repair",()->finish(Action.REPAIR)));
-        tools.add(Box.createHorizontalStrut(18));
+        if (build.selection(values).tuned()) {
+            tools.add(theme.link("Repair",()->finish(Action.REPAIR)));
+            tools.add(Box.createHorizontalStrut(18));
+        }
         tools.add(theme.link("Open folder",()->finish(Action.FOLDER)));
         var left=panel(new GridBagLayout());
         left.add(tools);
@@ -114,7 +145,7 @@ final class Settings {
         memory.getAccessibleContext().setAccessibleDescription(text);
         hint.setForeground(choice.limit()<GameMemory.TARGET ? GOLD : MUTED);
         hint.setText(choice.limit()<GameMemory.TARGET ? "Below YIA’s 6 GiB minimum. Joining may stall or fail." :
-                choice.fixed() ? "Matches the tested 8 GiB performance profile." :
+                !plain.isSelected() && choice.fixed() ? "The 8 GiB profile reserves its full heap at launch." :
                 "YIA needs 6 GiB. Leave room for your system and graphics.");
     }
 
@@ -165,7 +196,7 @@ final class Settings {
 
     Preferences selection() {
         return new Preferences(automatic ? 0 : memory.getValue()*GameMemory.STEP,cap.isSelected(),
-                quick.isSelected(),buddy.isSelected());
+                quick.isSelected(),buddy.isSelected(),plain.isSelected());
     }
 
     /** Keep the standard keyboard actions. Click or drag anywhere on the track. */

@@ -117,6 +117,21 @@ func inSteam() bool {
 	return os.Getenv("SteamAppId") == "108600" || os.Getenv("SteamGameId") == "108600"
 }
 
+// Offline checks must return an exit status even on a desktop with a dialog tool.
+func commandCheck(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--game", "--data":
+			i++
+		case "--steam":
+			return false
+		case "--verify", "--prepare":
+			return true
+		}
+	}
+	return false
+}
+
 func run(args []string) error {
 	self, err := os.Executable()
 	if err != nil {
@@ -152,7 +167,7 @@ func run(args []string) error {
 		return errors.New("Keep YIA and YIA.jar in the same folder. Extract the entire download first")
 	}
 	game := locate(requested, original)
-	if game == "" && requested == "" {
+	if game == "" && requested == "" && !commandCheck(args) {
 		picked, err := pickFolder()
 		if err != nil {
 			return err
@@ -174,7 +189,7 @@ func run(args []string) error {
 		if errors.As(err, &status) && status.ExitCode() == normalGame {
 			return normal(original)
 		}
-		if errors.As(err, &status) && status.ExitCode() == 1 {
+		if errors.As(err, &status) && status.ExitCode() == 1 && !commandCheck(args) {
 			return fmt.Errorf("The launcher could not continue. See the launcher message or run YIA.jar from a terminal")
 		}
 		return err
@@ -188,7 +203,11 @@ func main() {
 		return
 	}
 	if err := run(os.Args[1:]); err != nil {
-		message(err.Error())
+		if commandCheck(os.Args[1:]) {
+			fmt.Fprintln(os.Stderr, err)
+		} else {
+			message(err.Error())
+		}
 		os.Exit(1)
 	}
 }

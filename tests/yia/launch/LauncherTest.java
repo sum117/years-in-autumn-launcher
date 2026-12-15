@@ -30,8 +30,10 @@ public final class LauncherTest {
         Path root = Files.createTempDirectory("YIA test ç ");
         try {
             paths(root);
+            setupProgress(root);
             downloads(root);
             options(root);
+            buildSelection(root);
             affinity(root);
             durations();
             assert Window.duration(0).equals("0s");
@@ -112,6 +114,31 @@ public final class LauncherTest {
         }
     }
 
+    private static void setupProgress(Path root) throws Exception {
+        Path steam = Files.createDirectory(root.resolve("game copy"));
+        Path media = Files.createDirectory(steam.resolve("media"));
+        Path target = Files.createDirectory(root.resolve("stage"));
+        Path app = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        for (int i = 0; i < 1024; i++) Files.createFile(media.resolve("sample " + i));
+        var stages = new ArrayList<String>();
+        var install = new Install(steam, root.resolve("profile for setup"), app, (phase, detail, copied, size) -> {
+            stages.add(detail);
+            if (detail.equals("1024 game files found")) Thread.currentThread().interrupt();
+        });
+        // An interrupted scan must end before any game files are copied.
+        try {
+            install.stock(target);
+            throw new AssertionError("A cancelled scan started copying");
+        } catch (InterruptedIOException expected) {
+            assert stages.contains("1024 game files found");
+        } finally {
+            Thread.interrupted();
+        }
+        try (var files = Files.list(target)) {
+            assert files.findAny().isEmpty();
+        }
+    }
+
     private static void downloads(Path root) throws Exception {
         var lock = Packages.lock();
         assert lock.size() == 4;
@@ -142,7 +169,8 @@ public final class LauncherTest {
         assert Arrays.equals(bytes, Files.readAllBytes(file));
         Files.write(file, new byte[bytes.length]);
         assert !fixture.valid(file);
-        rejected(() -> Packages.standard(bytes));
+        rejected(() -> Packages.standard(bytes, GameBuild.LEGACY));
+        rejected(() -> Packages.standard(bytes, GameBuild.CURRENT));
     }
 
     private static void options(Path root) throws Exception {
@@ -176,6 +204,178 @@ public final class LauncherTest {
             assert join.contains("-Dyia.fastJoin=true");
             assert join.stream().noneMatch(s -> s.toLowerCase(Locale.ROOT).contains("password"));
             assert !Profile.process(menu,steam,home).environment().containsKey("_JAVA_OPTIONS");
+        }
+    }
+
+    private static void workshopLookup(Path root) throws Exception {
+        File client=root.resolve("staging").toFile();
+        var steam=root.resolve("Test drive/steamapps");
+        for (var name:List.of("ProjectZomboid","ProjectZomboid/projectzomboid")) {
+            Path base=steam.resolve("common").resolve(name);
+            Path runtime=Files.createDirectories(base.resolve("jre64"));
+            assert yia.WorkshopSource.installed(client,runtime)==client;
+            Files.createFile(base.resolve(Profile.GAME_JAR));
+            assert yia.WorkshopSource.installed(client,runtime)==client;
+            Path mods=Files.createDirectories(steam.resolve("workshop/content/108600"));
+            assert yia.WorkshopSource.installed(client,runtime).equals(base.toFile());
+            assert yia.WorkshopSource.installed(client,base.resolve("jre"))==client;
+            Files.delete(mods);
+        }
+        Path other=Files.createDirectories(root.resolve("Other game/jre64"));
+        Files.createFile(other.getParent().resolve(Profile.GAME_JAR));
+        assert yia.WorkshopSource.installed(client,other)==client;
+        assert yia.WorkshopSource.installed(client,Path.of("jre64"))==client;
+    }
+
+    private static void buildSelection(Path root) throws Exception {
+        var current=GameBuild.STEAM;
+        assert GameBuild.identify("88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f")==GameBuild.CURRENT;
+        assert GameBuild.identify("3c4a7c5f149d784758c6fb5f8fa85f3a21d572e38bc081400e89035f8120d287")==GameBuild.LEGACY;
+        assert GameBuild.identify("0".repeat(64))==GameBuild.UNKNOWN;
+
+        Path game=Files.createDirectory(root.resolve("updated game"));
+        Path data=Files.createDirectory(root.resolve("separate data"));
+        Files.createDirectories(Profile.java(game).getParent());
+        Files.createFile(Profile.java(game));
+        Files.createDirectory(game.resolve("media"));
+        Files.createDirectory(game.resolve("natives"));
+        Files.createFile(game.resolve("stdlib.lbc"));
+        Files.writeString(game.resolve(Profile.GAME_JAR),"Unsupported update");
+        assert GameBuild.detect(game)==GameBuild.UNKNOWN;
+        rejected(()->current.verifySteam(game));
+        rejected(()->Profile.validateGame(game));
+        var args=new Main.Options(game,data,"--menu",true,false,true);
+        current.checkOptions(args);
+        rejected(()->GameBuild.UNKNOWN.checkOptions(args));
+        rejected(()->current.checkOptions(new Main.Options(game,data,"--join",false,true,true)));
+        rejected(()->current.checkOptions(new Main.Options(game,data,"--menu",false,false,false)));
+        Path app=Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var install=new Install(game,data,app,QUIET,current);
+        var saved=new Preferences(6144,true,true,true);
+        assert GameBuild.LEGACY.effective(saved)==saved;
+        assert current.effective(saved).equals(new Preferences(6144,false,false,false,true));
+        try (var session=new Session(install)) {
+            rejected(()->session.verify(saved));
+            rejected(()->session.play(false,false,true,saved,System.nanoTime()));
+        }
+        assert !Files.exists(GameBuild.steamData(data)) && !Files.exists(data.resolve("packages"));
+        var update=GameBuild.CURRENT;
+        var plain=new Preferences(6144,true,true,true,true);
+        assert update.selection(plain)==GameBuild.STEAM;
+        assert update.selection(saved)==update;
+        assert GameBuild.LEGACY.selection(plain)==GameBuild.LEGACY;
+        assert update.effective(saved)==saved && update.buddy() && !current.buddy();
+        rejected(()->ZombieBuddy.append(new ArrayList<>(),game,data,current));
+        assert update.profile(data).getParent().equals(data);
+        assert !update.profile(data).equals(GameBuild.steamData(data));
+        var plainArgs=Main.Options.parse(new String[]{"--game",game.toString(),"--data",data.toString(),"--plain","--verify"});
+        assert update.selection(Preferences.load(plainArgs,update))==GameBuild.STEAM;
+        rejected(()->Main.Options.parse(new String[]{"--game",game.toString(),"--plain","--uncapped"}));
+        rejected(()->Main.Options.parse(new String[]{"--game",game.toString(),"--plain","--reference"}));
+        rejected(()->GameBuild.LEGACY.checkOptions(plainArgs));
+        rejected(()->update.checkOptions(new Main.Options(game,data,"--menu",false,false,false)));
+        update.checkOptions(new Main.Options(game,data,"--join",false,true,true));
+        var tuned=new Install(game,data,app,QUIET,update);
+        assert !tuned.root.equals(new Install(game,data,app,QUIET).root);
+        assert tuned.root.getFileName().toString().matches("b42230-[a-f0-9]{16}");
+        try (var test=new Session(tuned)) {
+            rejected(()->test.verify(saved));
+            rejected(()->test.play(true,false,true,saved,System.nanoTime()));
+        }
+        assert !Files.exists(data.resolve("packages")) && !Files.exists(tuned.root);
+        var lock=Packages.lock(update);
+        assert lock.size()==4 && lock.get(0).name().equals("pzopt-bda9fe80f6-classes.zip");
+        assert lock.get(0).hash().equals("69e1b4a14fa72f016b71bce0a1a7f3c39230ea83a67af4f02d43a6392c9529e7");
+        assert lock.get(1).name().equals("MinidoracatClientPatches-42.23.0-0.3.15.zip");
+        assert lock.get(1).hash().equals("dfe737a9aea2cdefa90160cac108e32e0d20b5bd90f54ec3cbb10d634a14d2fa");
+        assert lock.subList(2,4).equals(Packages.lock().subList(2,4));
+        rejected(()->Packages.lock(GameBuild.STEAM));
+        var ref=properties(update.resourceName("reference.properties"));
+        Reference.verifyProfile(ref,update);
+        rejected(()->Reference.verifyProfile(ref,GameBuild.LEGACY));
+        rejected(()->Reference.verifyProfile(properties("reference.properties"),update));
+        assert ref.getProperty("count").equals("2018");
+        for (String name : List.of("ImageData","TextureID","TextureIDAssetManager"))
+            assert ref.getProperty("merged/zombie/core/textures/"+name+".class").matches("[0-9a-f]{64}");
+        for (long mib : new long[]{-1, 8192, 16384, 24576, 30719}) assert Profile.textureBufferMb(mib << 20)==64;
+        for (long mib : new long[]{30720, 32768, 65536}) assert Profile.textureBufferMb(mib << 20)==4096;
+        assert properties(update.resourceName("loading.properties")).size()==10;
+        for (boolean cap : new boolean[]{false,true}) {
+            for (boolean fast : new boolean[]{false,true}) {
+                var cmd=Profile.game(game,tuned.profile,cap,true,fast,new GameMemory(6144,false),update);
+                assert cmd.stream().filter(v->v.startsWith("-javaagent:")).toList().equals(Profile.CURRENT_AGENTS);
+                assert cmd.contains("-Dpzopt.textureBufferMb="+Profile.textureBufferMb());
+                assert cmd.stream().noneMatch(v->v.contains("ZombieBuddy"));
+                assert Profile.CURRENT_AGENTS.equals(List.of(
+                        "-javaagent:.mdc-patches/MinidoracatClientPatches.jar=modules=core,client-fixes-standard",
+                        "-javaagent:bridge.jar=b42230","-javaagent:pzopt/agent/pzopt-agent.jar"));
+                assert cmd.contains("-Dyia.fastJoin=true")==fast;
+                assert cmd.contains("-Dpzopt.uncappedFps="+(cap ? "true" : "auto"));
+                assert cmd.containsAll(List.of("-Dpzopt.luaChecksumExempt=false","-Dpzopt.luaZombieWriters=full",
+                        "-Duser.home="+tuned.profile.resolve("home"),"-cachedir="+tuned.profile.resolve("player")));
+                assert cmd.subList(cmd.size()-2,cmd.size()).equals(List.of("+connect",Profile.SERVER));
+            }
+        }
+        saved.write(data);
+        assert Preferences.load(args).equals(saved);
+        assert Preferences.load(args,update).equals(new Preferences(6144,false,true,false));
+        assert Preferences.load(plainArgs,update).equals(new Preferences(6144,false,true,false,true));
+        plain.write(data,update);
+        assert Preferences.load(args,update).equals(plain);
+        assert Preferences.load(args,current).equals(plain);
+        assert update.selection(Preferences.load(args,update))==GameBuild.STEAM;
+        assert Preferences.load(args).equals(saved);
+        new Preferences(0,false,true,false).write(data);
+        assert Preferences.load(args,update).equals(plain);
+        saved.write(data,update);
+        assert Preferences.load(args,update).equals(saved);
+        assert Preferences.load(args).equals(new Preferences(0,false,true,false));
+        workshopLookup(root);
+        Path space=GameBuild.steamData(data);
+        assert space.getParent().equals(data) && !space.equals(data.resolve("player"));
+        directory(space);
+        Profile.preferences(space,root,false);
+        assert Files.isDirectory(space.resolve("home")) && Files.isDirectory(space.resolve("player"));
+        assert !Files.exists(space.resolve("player/pzopt")) && !Files.exists(data.resolve("player"));
+
+        for (boolean connect: new boolean[]{false,true}) {
+            for (int limit: new int[]{3072,6144,8192,12288}) {
+                var cmd=GameBuild.steamCommand(game,data,connect,new GameMemory(limit,false));
+                assert cmd.get(0).equals(Profile.java(game).toString());
+                assert cmd.containsAll(List.of("-Xmx"+limit+"m","-Dzomboid.steam=1",
+                        "-Duser.home="+space.resolve("home"),"-cachedir="+space.resolve("player")));
+                assert cmd.stream().filter(v->v.startsWith("-Xmx")).count()==1 && cmd.contains("-XX:+UseG1GC");
+                assert cmd.stream().noneMatch(v->v.contains("javaagent") || v.contains("pzopt")
+                        || v.contains("bridge.jar") || v.contains("fastJoin") || v.equals("-nosteam"));
+                int cp=cmd.indexOf("-cp");
+                assert cp>0 && cmd.get(cp+1).equals(Profile.GAME_JAR) && cmd.get(cp+2).equals(Profile.MAIN);
+                assert cmd.contains("+connect")==connect && cmd.contains(Profile.SERVER)==connect;
+                if (connect) assert cmd.subList(cmd.size()-2,cmd.size()).equals(List.of("+connect",Profile.SERVER));
+                var process=Profile.process(cmd,game,game);
+                assert process.directory().equals(game.toFile());
+                assert !process.environment().containsKey("CLASSPATH");
+            }
+        }
+
+        var report=data.resolve("join-times.txt");
+        for (var profile : List.of(current, GameBuild.STEAM, GameBuild.LEGACY)) {
+            var events=new GameProgress(QUIET,true,System.nanoTime(),report,profile);
+            events.launched();
+            String guard="LOG  : General      f:0> [MinidoracatJavaPatch][TexPipelineGuard] active "+
+                    "vanillaLimitBytes=67108864 effectiveLimitBytes=";
+            events.line(guard+(profile==current ? "4294967296" : "67108864"));
+            events.line(guard+"malformed");
+            events.line("LOG  : General      f:0> STATE: exit zombie.gameStates.GameLoadingState");
+            events.closed();
+            String text=Files.readString(report);
+            assert text.contains("Build "+profile.version);
+            assert text.contains("42.22.2")==(profile==GameBuild.LEGACY);
+            String expected=profile==GameBuild.STEAM ? "Steam game without optimizers" :
+                    "YIA + MiniDoraCat + PZ Optimization";
+            assert text.lines().filter(l -> l.startsWith("Client = ")).toList().equals(List.of("Client = "+expected));
+            var limit=text.lines().filter(l -> l.startsWith("Active texture queue")).toList();
+            assert limit.equals(profile==GameBuild.STEAM ? List.of() :
+                    List.of("Active texture queue limit (MiB) = "+(profile==current ? "4096" : "64")));
         }
     }
 
@@ -404,6 +604,29 @@ public final class LauncherTest {
         assert report.contains("World events to object setup") && report.contains("Final asset wait");
         assert report.contains("Tiles loaded to map zones ready") && !report.contains("private-name");
         assert !report.contains("Last connection to loading screen exit");
+        assert report.contains("Login attempts seen = 1\n");
+        assert report.contains("Connection setup to loading screen exit = ");
+
+        // A failed sign-in can be followed by a connection without a Lua sign-in marker.
+        // A retry must not inherit a timer from a previous attempt.
+        for (String failed : List.of(
+                "WARN : Multiplayer f:0> ReceiveAccessDenied: Wrong username or password",
+                prefix+"ConnectToServerState: Fail",
+                "")) {
+            var retry=new GameProgress(QUIET,true,System.nanoTime(),path,GameBuild.CURRENT);
+            retry.launched();
+            retry.line("LOG  : Lua f:0> UDPConnecting private-name");
+            retry.line(prefix+"ConnectToServerState: Start");
+            if (!failed.isEmpty()) retry.line(failed);
+            retry.line(prefix+"ConnectToServerState: Start");
+            retry.line(prefix+"STATE: exit zombie.gameStates.GameLoadingState");
+            retry.closed();
+            String summary=Files.readString(path);
+            assert summary.contains("Login attempts seen = 2\n");
+            assert summary.contains("Connection setup to loading screen exit = ");
+            assert !summary.contains("Last connection to loading screen exit");
+            assert !summary.contains("private-name");
+        }
 
         String overlap="Distinct mod names seen at startup and during login";
         for (int trial=0;trial<6;trial++) {
@@ -525,6 +748,7 @@ public final class LauncherTest {
         assert timeline.contains("Server Lua / Client  ·  1779 files  ·  Finished");
         assert timeline.contains("Game process started") && timeline.contains("Loading screen closed");
         assert timeline.contains("Last connection to loading screen exit (ms)") && timeline.contains("on last attempt = 1");
+        assert timeline.contains("Login attempts seen = 3\n");
         var boot=new GameProgress((a,b,c,d)->{},true,System.nanoTime(),root.resolve("boot-times.txt"));
         boot.line(prefix+"Loading Lua");
         boot.line(prefix+"[YIA] Lua shared 1017 done");

@@ -16,8 +16,13 @@ final class Reference {
     }
 
     static void verifyProfile(Properties reference) throws IOException {
+        verifyProfile(reference,GameBuild.LEGACY);
+    }
+
+    static void verifyProfile(Properties reference, GameBuild build) throws IOException {
+        require(build.tuned(),"Unknown optimizer profile.");
         var vm = new ArrayList<>(Profile.lines("tuned.vmargs"));
-        vm.addAll(Profile.AGENTS);
+        vm.addAll(build.agents());
         require(listHash(vm).equals(reference.getProperty("vmAgents")), "JVM arguments or agent order changed.");
         for (boolean unlimited : new boolean[]{false,true}) {
             var entries = Profile.settings(unlimited).entrySet().stream()
@@ -28,11 +33,18 @@ final class Reference {
     }
 
     static void verify(Path game, Progress progress) throws IOException {
+        verify(game,progress,GameBuild.LEGACY);
+    }
+
+    static void verify(Path game, Progress progress, GameBuild build) throws IOException {
         progress.stage("Checking the client", "Game files, optimizer classes and shaders");
-        var reference = properties("reference.properties");
-        verifyProfile(reference);
+        var reference = properties(build.resourceName("reference.properties"));
+        verifyProfile(reference,build);
         var hashes = new TreeMap<String, String>();
-        for (String sub : List.of("merged", "tuned", "media/shaders", "pzopt", ".mdc-patches",
+        require(build.tuned(), "Expected a tuned client.");
+        collect(game, "merged", hashes);
+        collect(game, ".mdc-patches", hashes);
+        for (String sub : List.of("tuned", "media/shaders", "pzopt",
                 Profile.GAME_JAR, "pzopt.properties")) {
             collect(game, sub, hashes);
         }
@@ -52,7 +64,7 @@ final class Reference {
                 "Unexpected loading artwork. Repair the client.");
         var extra = new HashMap<String,String>();
         collect(game, "join", extra);
-        var loading=properties("loading.properties");
+        var loading=properties(build.resourceName("loading.properties"));
         require(extra.equals(loading), "Local loading code differs from the verified build.");
         try (var entries = Files.list(game)) {
             for (var path : entries.toList()) {
@@ -67,11 +79,18 @@ final class Reference {
     }
 
     static String recipe() throws IOException {
+        return recipe(GameBuild.LEGACY);
+    }
+
+    static String recipe(GameBuild build) throws IOException {
+        require(build.tuned(),"Unknown optimizer profile.");
         var hash = sha256();
-        for (var file : List.of("profiles/reference.properties", "profiles/loading.properties", "profiles/packages.lock", "profiles/client.properties",
+        for (var file : List.of("reference.properties", "loading.properties", "packages.lock", "client.properties"))
+            hash.update(sha256().digest(resource("profiles/"+build.resourceName(file))));
+        for (var file : List.of(
                 "profiles/experimental.properties", "profiles/tuned.properties", "profiles/tuned.vmargs", "art/autumn.png", "bridge.jar")) {
             hash.update(sha256().digest(resource(file)));
         }
-        return "b42222-" + hex(hash.digest()).substring(0, 16);
+        return "b" + build.version.replace(".","") + "-" + hex(hash.digest()).substring(0, 16);
     }
 }

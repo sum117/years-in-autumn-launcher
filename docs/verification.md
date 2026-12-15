@@ -1,12 +1,156 @@
 # What we tested
 
-This page describes the preview for Project Zomboid **42.22.2**. The performance tests used Linux x64, a Ryzen 9 9950X3D, 64 GB of RAM, an RTX 5070 Ti and NVMe storage. A slower drive, a different CPU or less available RAM can change which stage takes longest.
+We report the two game builds separately. The local tests used Linux x64, a Ryzen 9 9950X3D, 64 GB of RAM, an RTX 5070 Ti and NVMe storage. Steam downloads, network conditions and a different PC can change the results.
 
-## Getting into the game
+## Project Zomboid 42.23.0
+
+The tuned build pairs [xD3I's 42.23 optimizer](https://github.com/xD3I/PZ_Optimization/releases/tag/b42.23.0-20261214-1517-25212dd7) with [MiniDoraCat 0.3.15](https://github.com/Minidoracat/MinidoracatJavaPatchFor42/releases/tag/client-v0.3.15). The installer accepts revision `bda9fe80f6` by the game JAR's SHA-256. **Use installed Steam files without optimizers** starts the same game with a separate YIA profile and no Java agents.
+
+### Scope of testing
+
+The prepared 42.23.0 client matched all 2,018 files in the tuned reference. We also checked the loading classes, the YIA bridge, JVM switches and effective configuration with capped and uncapped profiles. The two game builds have different reference files. The sample results for 42.22.2 below belong only to that older build.
+
+For client mods we exercised both supported Steam directory layouts with local and Workshop fixtures. The scanner examined enabled Workshop Java mod metadata when ZombieBuddy was selected. A disabled add-on or a local copy taking precedence kept the Workshop version out of the scan. These checks did not run add-on code. We checked the updated [Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) metadata and internal build identifier. The 0.1.7.1 release lists 42.22 through 42.23. Near Vegetation 0.3.17, Shelves 0.4.9 and BloodFX 1.6.1 still list 42.22 as their maximum.
+
+### How we combined the optimizers
+
+In the original 42.23.0 optimizer profile, 508 game classes came from xD3I. The current build loads 496 of them directly and merges the 12 classes that both projects change. These include world streaming, character models, textures and room lookup. We compared the generated methods with the pinned input files. All 42 calls to MiniDoraCat helpers were present in the same order across 21 methods. Another 3,185 methods matched the optimizer after removing debug information and stack frames. The launcher keeps the game's zombie model selection, object synchronization and Lua checksum code.
+
+With loading fixes on and off, the game runtime applied 22 MiniDoraCat classes with zero mismatches. The bridge checked the input of each shared class before installing the locally generated copy. The startup test included both saved and uncapped FPS settings.
+
+We checked the two texture wait loops separately. We used the generated branch with the original loops, replacing the two allocation reads with counters that returned zero. At 64 MiB only the low-memory path ran. At 4 GiB only the Standard path ran. We reversed the order and got the same result.
+
+### Changes since 42.22.2
+
+We compared the earlier FPS reference with both profiles in this release. The 42.22.2 profile still uses the original hashes for all 1,876 runtime files. Both profiles retain the 36 base options, 66 optimizer overrides, six base JVM arguments and agent order. The 42.23 profile adds one texture setting. The memory slider and the frame cap can override the baseline at launch.
+
+All ten previous shared classes are still merged. The new overlap includes `IsoGameCharacter` and `IsoGridSquare`. All ten loading and display classes remain in the optional set. Seven have new hashes for the updated game or fixes.
+
+We compared the targets inside both pinned MiniDoraCat JARs. Seventeen of the original 19 are still present. [MiniDoraCat’s 0.3.15 release notes](https://github.com/Minidoracat/MinidoracatJavaPatchFor42/releases/tag/client-v0.3.15) explain why the patches for `VehiclePacket` and `VirtualVehicle` were retired. The game now handles the driver position and vehicle part fixes. The new set adds five targets covering character and inventory state, tile placement and map symbols. We did not independently road-test the two vehicle cases.
+
+### The server pack
+
+The stock 42.23.0 Linux client joined an isolated dedicated server with all 299 mod IDs in order. On the first visit we created a disposable character and walked. After a server restart the saved character returned at the same position with the same inventory count, and both endpoints agreed on the next movement. The Lua checksum completed on both visits. The host ran the curated server patches. These were local NoSteam checks with a diagnostic observer. An interrupted reconnect during a temperature stop was excluded. Neither successful session logged a Lua stack trace or a buffer underflow. Both had a brief missing-player message during connection. Observing a single player cannot establish how well other characters remain visible.
+
+The multiplayer checks used a fixed release snapshot with the same server mod files on the client and the dedicated server. It contained 299 mod IDs from 250 Workshop items. Later Workshop changes, including the separate Lifestyle update, fall outside this snapshot. Steam applies current updates during normal use.
+
+The tuned client with the repaired index entered a new world on 42.23.0 through the launcher's generated command. It used a local address, an isolated player folder and a diagnostic observer. The menu loaded no mods. The server reload logged 299 mod IDs in order, 3,962 definitions, 1,862 shared Lua files and 2,944 client Lua files. The optimizer reported 5,153 compilations with no compiler failures. The YIA artwork appeared and the game completed the Lua checksum, loaded the character and responded after the fade. Neither endpoint logged a Lua stack trace, buffer underflow or packet exception. Both stock and YIA logged a brief missing-player message and an object mismatch. The host saved the character when we stopped for a competing game. This visit did not include a measured walk.
+
+On this visit the cache held all 3,624 animation files. We checked the SHA-256 of every file against a complete cache from another 42.23.0 installation using the same optimizer. The content and duplicate counts matched across 659,477,253 bytes. The comparison uses the optimizer's file format. Stock has no such cache.
+
+On a new client and server process, the saved character returned without character creation. Both endpoints started at the saved position, agreed on the 1.27-tile walk and reported the same final coordinates. The inventory count was ten before and after the walk. The game loaded the same 299 server mods in order. No cached animation files changed. The last in-game counters showed 2,188 hits and no misses, writes or errors. That counter is periodic and does not measure the size of the whole cache.
+
+### Viewpoint and ZombieBuddy on Linux
+
+A private test with ZombieBuddy 2.3.4 and Viewpoint 0.1.7.1 used the original Workshop JAR with isolated approval. We checked the keyboard cursor alias, the separate gamepad event and the building script's initialization. We used the O key to switch into first person and back, opened the inventory and checked all three views in screenshots. The session completed Lua verification and had no Lua stack trace, buffer underflow, packet exception or failed animation. We confirmed that the original approval file outside the test profile was unchanged. The check did not place a building.
+
+We reproduced the Windows audio call failing on Linux independently of the game. We compared the changed class in memory with the approved input. All 14 other calls remained in place. Different source locations without a matching file, an altered class and a changed JAR of the same size all left the class alone. In the game test we routed audio to an isolated silent output. Successful initialization verifies that the engine started. It does not verify what a player hears.
+
+### Horde Master and the first visible zombies
+
+The 42.23.0 stock client and YIA each completed three Hold and Release cycles with the same selection size. All 32 selected zombies stopped and resumed on each cycle. Both clients used a 60 FPS limit, 2560 × 1440 and 1× zoom. Both logged the same object synchronization warning and a missing-player message. No Lua stack trace, packet exception or buffer underflow appeared in either run.
+
+We also used two groups of 75, with the second spawn request 1.5 seconds after the first. On a fresh visit to the street, we checked eight times from half a second through 32 seconds after the first request. For each sample we counted zombies with an active model, in-frame foot position, opacity over 90% and no scene culling. We recorded whether each had a nonempty ready list, then took a screenshot. The two visits had different outfits, placement and ambient zombies.
+
+| Time after first request | Stock with ready data | YIA with ready data |
+| --- | ---: | ---: |
+| Around 0.5 s | 22 of 75 | 74 of 75 |
+| Around 2.25 s | 150 of 150 | 151 of 151 |
+| Around 6 s | 151 of 151 | 152 of 152 |
+| Around 32 s | 150 of 150 | 152 of 152 |
+
+The first stock picture showed several shadows without bodies. Many bodies and outfits were already visible in the first YIA picture. The crowds on both clients had visible clothing by the next sample. Active model counts alone would have missed the difference. These are single visits. Screenshots follow the readings and people overlap, so a ready count cannot establish exactly how many outfits appeared in a particular frame. We did not reproduce the original persistent all-shadow report here.
+
+### Zombie drawing and the screen edge
+
+In a separate moving crowd we compared the optimized and reference rendering paths on the same draws. Across 85 batches, one was empty. The remaining 84 produced 2,016,169 drawn pixels. The comparison found zero differences in color or depth and zero mismatches across 1,373,039 palette checks. We inspected the screen at the beginning and end. This checks drawing after model data is ready.
+
+We also compared the changed-pixel masks of the tuned and original vision effects. There were 26 paired captures across four facing directions, zooms of 0.5×, 1× and 2× and repeated window changes between 626 × 688, 1,231 × 1,390 and 2,560 × 1,440. The lowest ratio of overlapping to combined pixels was 99.979%. A normal vision cone moved with the player’s facing. We did not see the fixed left-edge cutoff in the inspected pairs.
+
+### Teleports on 42.23.0
+
+Rapid teleports with a second player and direct returns into a large horde remain unverified. The test machine stopped those trials under competing load. A successful reconnect and the initial horde checks do not establish visibility after repeated teleports.
+
+### Animation loading during a join
+
+We found a race on Linux when the game was still loading animations as the server mod list arrived. The file index briefly lost the original spelling of a path. Five mixed-case animation files that existed on disk failed to load. Our first check had counted 3,624 tasks as finished, but the cache was five entries short.
+
+In a small reproduction we stopped the index rebuild just after the map cleared. The stock lookup missed all five test paths in each of three attempts. With the 42.23.0 loading fix, the same reader waited on the file system lock. All five paths resolved in each of five attempts. We also checked that a deleted file stayed missing and that another thread could rebuild after a simulated error. This test exercised lookup of empty test files. We checked the actual animation data separately in the game.
+
+The fix holds the existing reader lock across the original reset, media scan and ordered mod scan. The game still selects the winning file for each path. The change adds one method to the file system and changes the call site in the Lua reset. The other eight loading classes kept their previous hashes.
+
+### Item lookup and launch settings
+
+We ran 4,028 item queries against the signed 42.23.0 game JAR in a separate JVM with MiniDoraCat 0.3.15, YIA and PZ Optimization in that order. With the same in-memory definitions, the normal lookup and game-loading path returned the same object, or both returned no match. The queries covered missing names, imported items, disabled modules, mutations and fallback selection.
+
+We also rebuilt the launcher from the files tracked for publication. Both the launcher JAR and its nested YIA bridge matched the test build byte for byte.
+
+### How the RAM setting behaves
+
+We ran the game's Java runtime on Linux with actual memory limits for the launcher. We read the amount the JVM reported, saved the choice through the same preferences used in Settings and checked the generated game arguments and the client verification step. The test covered 67 optimizer settings, the order of the three agents and all 22 patch targets.
+
+| RAM visible to Java | Choice | Game heap limit | Texture queue limit |
+| ---: | --- | ---: | ---: |
+| 8 GiB | Auto | 3 GiB | 64 MiB |
+| 16 GiB | Auto | 6 GiB | 64 MiB |
+| 32 GiB | Manual 12 GiB | 12 GiB | 4 GiB |
+
+The launcher warns when the heap is below YIA’s 6 GiB target. The 8 GiB case verifies that the launcher picks a smaller limit. A successful join on a PC with that little RAM remains uncertain. These checks launched the verifier only. They do not measure gameplay on a small PC or simulate a slower disk.
+
+### Texture cleanup in 42.23.0
+
+On 42.23.0 we combined the current MiniDoraCat Standard texture fixes with the optimized ImageData and TextureID classes. The shared TextureIDAssetManager uses the 0.3.15 Standard wait loop at 4 GiB and the 0.3.15 LowMem loop at 64 MiB. Setup checks that both variants use the same texture guard.
+
+We ran five isolated processes using the game’s direct buffer allocator. All used the same installed game JAR and bundled runtime. The middle column uses the YIA settings with MiniDoraCat off. Both optimizer paths ran with the 64 MiB and 4 GiB queue limits. The stock process used the original game JAR alone.
+
+| Allocation check | Stock | Optimizer without cleanup | YIA with cleanup |
+| --- | ---: | ---: | ---: |
+| Left over after 4,096 disposals of a 32 × 32 image with one extra frame | 16 MiB | 16 MiB | 0 B |
+| Left over after 128 cancelled loads of a 16 × 16 image with one extra frame | 256 KiB | 256 KiB | 0 B |
+| Allocation to recover an 8 × 8 texture from the first frame | 64 MiB | 64 MiB | 256 B |
+| Recovered the expected pixels | No | No | Yes |
+| Reported mipmap levels for that texture | 0 | 0 | 4 |
+
+Each row reported the same result at both optimizer limits. The test disposed each image twice to check for a double free. We checked a missing base image once in each control and 64 times at each limit with the fix. All 128 patched images matched the original frame byte for byte. The game’s tracked buffer usage returned to its starting value.
+
+The limit controls when texture loading waits for free memory. It does not reserve that amount. Increasing the limit alone left the leak in place. This test measures retained memory and image contents. It cannot establish why a particular model disappeared. Network ownership, streaming, camera effects and server population rules need separate checks in game.
+
+### Platform checks for 42.23.0
+
+* **Linux x64.** From the files intended for release we generated and verified a local client, then exercised multiplayer with an isolated profile, the generated launch options and a private observer. The game and Workshop files were already installed.
+* **Steam on Linux.** An earlier 42.23.0 candidate initialized Steam, reached the menu and exited normally in a separate profile. This check stopped before connecting. The multiplayer checks used an isolated server without Steam.
+* **Windows x64 under Wine.** The Windows package passed setup, verification, command parsing, memory selection and changed Lua file checks with a Windows Java 25 runtime and cached upstream packages. Wine supplied working set data but lacked some system activity counters.
+* **Limits.** We have no native Windows gameplay result, live Steam server join with this release or matched measurements on a 16 GB Windows PC. No new FPS or join speedup is claimed for 42.23.0.
+
+### Lua updates on both builds
+
+In a separate JVM we compiled a synthetic Lua file with the same generated classes used for joining. We replaced its contents while keeping the name, file size and modification time unchanged. The next lookup missed the old value. Preloading the new file returned the new value, and restoring the old file recovered its original compiled result. Three workers also compiled 64 different files with the same name. All 64 lookups returned the expected values. On 42.23 we also checked that a different mod providing the same source could not inherit the old mod's identity.
+
+This test checks the optimizer's in-memory cache in isolation. It does not exercise Steam downloads. To repeat it after running the build tests, set `CLIENT` to the generated client directory containing `bridge.jar` and `GAME` to your installed game folder. Run from the source checkout.
+
+Linux
+
+```bash
+"$GAME/jre64/bin/java" -cp "build/tests:$CLIENT/projectzomboid.jar:$CLIENT/join:$CLIENT:$CLIENT/bridge.jar" GameLuaUpdates
+```
+
+Windows PowerShell
+
+```powershell
+& "$GAME\jre64\bin\java.exe" -cp "build\tests;$CLIENT\projectzomboid.jar;$CLIENT\join;$CLIENT;$CLIENT\bridge.jar" GameLuaUpdates
+```
+
+Keep the game JAR first among game sources so the signed game classes load together. The test uses synthetic files in a temporary directory and does not launch the game.
+
+## Earlier results for 42.22.2
+
+These results belong to the previous game version. Use them only to compare the two tested 42.22.2 configurations.
+
+### Getting into the game
 
 First setup builds a private game copy. On one clean Linux setup the extracted launcher found Steam, downloaded the four pinned packages, verified and assembled the client in **23 seconds**. Steam, the game and the mods were already installed. Give the Workshop time to finish on a new PC. We have no measurement for installing the entire collection from scratch.
 
-The signed-in Steam test on Linux used an isolated player folder and four CPU threads. It used the same game code as this preview, before the launcher added the optional Interface warning and interval summaries. Steam initialized in 4 seconds and the game reached the menu in 19 seconds from launch. It closed normally without connecting. An earlier Linux preview also reached the live world in a player test. Its successful connection took 27 seconds from the game's login request to the loading screen closing. This excludes a previous login retry, time spent entering account details and the final fade. The preview used 299 active mods. These single observations have different starting and ending points.
+The signed-in Steam test on Linux used an isolated player folder and four CPU threads. It used the same game code as the earlier preview, before the launcher added the optional Interface warning and interval summaries. Steam initialized in 4 seconds and the game reached the menu in 19 seconds from launch. It closed normally without connecting. An earlier Linux preview also reached the live world in a player test. Its successful connection took 27 seconds from the game's login request to the loading screen closing. This excludes a previous login retry, time spent entering account details and the final fade. The preview used 299 active mods. These single observations have different starting and ending points.
 
 ### Matched joins
 
@@ -98,7 +242,7 @@ We isolated local file reading and parsing in six comparison runs. These numbers
 
 The median allocation for reading the Lua corpus fell from 730 MiB to 168 MiB. Definition reading fell from 393 MiB to 226 MiB. This counts temporary allocations across each test. It does not tell us how much RAM the whole game will need. A separate check against the game also found matching results on 4,028 item queries.
 
-## Frame rates and visibility
+## Frame rates and visibility in 42.22.2
 
 The FPS scene places the Horde Master camera over a moving crowd of about 150 zombies in Rosewood at **2560 × 1440 and 1× zoom**. FPS is based on completed frame swaps. We give the median of the per-launch results after warming up for 45 seconds and recording three 12-second windows per launch. The 1% low uses the mean duration of the slowest 1% of frames. Lower p99 frame times indicate fewer long frames.
 
@@ -126,11 +270,11 @@ On the tuned reference, all 32 selected zombies followed three cycles of Horde M
 
 The preview includes a display fix checked in 26 camera directions after resizing the window. With ZombieBuddy 2.3.4 and Viewpoint 0.1.7, a local test reached the game and switched into first person. The separately installed Viewpoint Interface disabled itself in our test. See [optional client mods](../README.md#optional-client-mods) for versions and limits.
 
-## Platform coverage
+### Earlier platform checks
 
 * **Linux x64** passed installation from the official packages, the launcher controls, a real Steam menu visit and the local game tests above.
 * **Windows x64** passed setup and verification of the extracted executable in Wine with a Windows Java 25 runtime, paths with spaces and a copy of Linux game data. We opened the interface at 1280 × 720, tested Steam argument parsing and verification with a simulated app ID and checked the memory controls. Wine supplied a commit reading but left several disk and paging counters unavailable.
-* **Still needed** are native Windows installation, Windows gameplay, a Windows Steam login and timings on a 16 GB Windows machine during a long join. The exact release has not been used to log into the live server. Please report the screen that took longest together with the local timing file if you want to help.
+* **Still needed** are native Windows installation, Windows gameplay, a Windows Steam login and timings on a 16 GB Windows machine during a long join. The earlier release had not been used to log into the live server. Please report the screen that took longest together with the local timing file if you want to help.
 
 ## Reproducing the checks
 

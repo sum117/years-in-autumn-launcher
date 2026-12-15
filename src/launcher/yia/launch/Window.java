@@ -18,6 +18,7 @@ final class Window {
     private final JButton join, menu, normal, options;
     private final JProgressBar meter = new JProgressBar(0,1000);
     private final Main.Options launch;
+    private final GameBuild build;
     private final Path app;
     private final AtomicReference<Message> pending = new AtomicReference<>();
     private final Timer timer = new Timer(100, e -> tick());
@@ -70,9 +71,9 @@ final class Window {
         if (current.finished) timer.stop();
     }
 
-    static void open(Main.Options args, Path app) {
+    static void open(Main.Options args, Path app, GameBuild build) {
         try {
-            var window = new Window(args,app);
+            var window = new Window(args,app,build);
             window.frame.setVisible(true);
             window.join.requestFocusInWindow();
         } catch (Exception e) {
@@ -80,11 +81,12 @@ final class Window {
         }
     }
 
-    Window(Main.Options args, Path app) throws Exception {
+    Window(Main.Options args, Path app, GameBuild build) throws Exception {
+        this.build=build;
         this.app=app;
         this.launch=args;
         theme=new Theme();
-        preferences=Preferences.load(args);
+        preferences=Preferences.load(args,build);
 
         frame.setIconImage(theme.icon);
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -115,10 +117,10 @@ final class Window {
         bottom.add(summary,BorderLayout.NORTH);
 
         join=theme.button("Join YIA",true,() -> start("join"));
-        menu=theme.button("Tuned menu",false,() -> start("menu"));
+        menu=theme.button("YIA menu",false,() -> start("menu"));
         normal=theme.button("Normal game",false,this::normal);
         join.setToolTipText("Connect to " + Profile.SERVER + " through the game's own Steam login");
-        menu.setToolTipText("Start the same tuned client at the main menu");
+        menu.setToolTipText("Open the game menu with the YIA player folder");
         normal.setToolTipText("Use your usual Project Zomboid installation and profile");
         var middle=panel(new BorderLayout(0,13));
         meter.setBorder(null);
@@ -160,7 +162,7 @@ final class Window {
     }
 
     private Install installer() throws IOException {
-        return new Install(launch.game(),launch.data(),app,updates);
+        return new Install(launch.game(),launch.data(),app,updates,build.selection(preferences));
     }
 
     private void ready() {
@@ -171,9 +173,30 @@ final class Window {
         for (JButton button : new JButton[]{join,menu,normal,options}) button.setEnabled(true);
         meter.setValue(0);
         description.setToolTipText(null);
-        var heap=preferences.heap();
-        profile.setText("BUILD " + Profile.BUILD + "     /     " + heap.label() + " FOR JAVA     /     " +
-                (preferences.unlimited() ? "UNCAPPED" : "SAVED FPS LIMIT"));
+        if (build==GameBuild.UNKNOWN) {
+            profile.setText("STEAM     /     UNRECOGNIZED GAME BUILD");
+            title.setText("Check for an update");
+            description.setText("Use Normal game or get a matching YIA release.");
+            join.setEnabled(false);
+            menu.setEnabled(false);
+            options.setEnabled(false);
+            return;
+        }
+        GameBuild selected=build.selection(preferences);
+        var heap=selected.heap(preferences);
+        menu.setText(selected.tuned() ? "Tuned menu" : "YIA menu");
+        profile.setText("BUILD " + build.version + "     /     " + heap.label() + " FOR JAVA     /     " +
+                (selected.effective(preferences).unlimited() ? "UNCAPPED" : "SAVED FPS LIMIT"));
+        if (selected==GameBuild.STEAM) {
+            join.setText("Join YIA");
+            title.setText("Steam client  ·  Optimizers off");
+            description.setText("Join when the server is on 42.23. Your YIA profile is separate.");
+            if (heap.limit()<GameMemory.TARGET) {
+                title.setText("Below YIA’s memory target");
+                description.setText("YIA needs 6 GiB for Java. Check Settings before joining.");
+            }
+            return;
+        }
         try {
             Path current=installer().current();
             boolean installed=current!=null && Files.isDirectory(current,LinkOption.NOFOLLOW_LINKS);
@@ -184,6 +207,10 @@ final class Window {
             if (heap.limit() < GameMemory.TARGET) {
                 title.setText("Below YIA’s memory target");
                 description.setText("YIA needs 6 GiB for Java. Check Settings before joining.");
+            } else if (selected==GameBuild.CURRENT) {
+                title.setText(installed ? "Ready to play" : "Set up for 42.23");
+                description.setText(preferences.buddy() ? "ZombieBuddy on. Review new Java mods in the game." :
+                        "Use a 42.23 server and matching mods. Standard fixes on.");
             } else if (!Main.recommended(Main.memory())) {
                 title.setText("Normal play recommended");
                 description.setText("MiniDoraCat Standard recommends 32 GB of system memory.");
@@ -230,12 +257,12 @@ final class Window {
     }
 
     private void settings() {
-        var settings=new Settings(frame,theme,preferences,()->browse(ZombieBuddy.WORKSHOP));
+        var settings=new Settings(frame,theme,preferences,build,()->browse(ZombieBuddy.WORKSHOP));
         var result=settings.show();
         if (result==Settings.Action.SAVE) {
             try {
                 var next=settings.selection();
-                next.write(launch.data());
+                next.write(launch.data(),build);
                 preferences=next;
                 ready();
             } catch (IOException e) { error(Main.explain(e)); }
@@ -259,10 +286,11 @@ final class Window {
             description.setText("Update both mods or disable the Interface add-on in Mods.");
         } else if (mode.equals("verify") || mode.equals("repair")) {
             title.setText("Client verified");
-            description.setText("All reference files, Java agents and game settings passed.");
+            description.setText(build.selection(preferences)==GameBuild.STEAM ? "Steam game version and required files match." :
+                    "All reference files, Java agents and game settings passed.");
         } else if (overlap>0) {
             title.setText(overlap+" mods listed twice");
-            description.setText("Review your startup preset in Tuned menu, under Mods.");
+            description.setText("Check Mods in the "+menu.getText()+" for duplicate entries.");
         }
     }
 
@@ -270,13 +298,20 @@ final class Window {
         if (busy) return;
         long start=System.nanoTime();
         boolean prepare;
+        GameBuild selected=build.selection(preferences);
         try {
-            Path active=mode.equals("repair") ? null : installer().current();
-            prepare=!mode.equals("verify") && (active==null || !Files.isDirectory(active,LinkOption.NOFOLLOW_LINKS));
+            selected.checkOptions(launch);
+            if (selected.tuned()) {
+                Path active=mode.equals("repair") ? null : installer().current();
+                prepare=!mode.equals("verify") && (active==null || !Files.isDirectory(active,LinkOption.NOFOLLOW_LINKS));
+            } else {
+                require(!mode.equals("repair"),"Verify the game files in Steam.");
+                prepare=false;
+            }
         } catch (IOException failure) {error(Main.explain(failure));return;}
-        var heap=preferences.heap();
+        var heap=selected.heap(preferences);
         if (mode.equals("join") || mode.equals("menu")) {
-            String warning=(!Main.recommended(Main.memory()) ?
+            String warning=(selected==GameBuild.LEGACY && !Main.recommended(Main.memory()) ?
                     "MiniDoraCat Standard recommends 32 GB of system RAM.\n" : "") +
                     (heap.limit()<GameMemory.TARGET ? "Below YIA’s 6 GiB target, the game may stall or crash.\n" : "");
             if (!warning.isEmpty() && JOptionPane.showConfirmDialog(frame,
@@ -285,7 +320,9 @@ final class Window {
         }
         if (prepare) {
             String question = (launch.offline() ? "Use packages already in your YIA folder." :
-                    "Download verified copies of PZ Optimization, MiniDoraCat and ASM\nfrom their GitHub releases and Maven Central (about 37 MB).") +
+                    "Download verified copies of PZ Optimization, MiniDoraCat and ASM\n"+
+                    "from their GitHub releases and Maven Central (about " +
+                    (selected==GameBuild.CURRENT ? 39 : 37) + " MB).") +
                     "\n\nBuild a separate client from your installed game. Allow about 11 GB\nof free space. Steam manages Workshop downloads separately.\n\n"+
                     "By continuing, you choose to use these third-party packages.\n"+
                     "See Source & help for the exact versions and terms.";
@@ -313,7 +350,8 @@ final class Window {
                         int result=session.play(prepare,!launch.offline(),mode.equals("join"),preferences,start);
                         disabled=session.viewInterfaceOff;
                         repeated=session.presetHint;
-                        require(result==0,"Project Zomboid closed with code "+result+". Check player/console.txt in the YIA folder.");
+                        String log=launch.data().relativize(session.install.profile.resolve("player/console.txt")).toString();
+                        require(result==0,"Project Zomboid closed with code "+result+". Check "+log+" in the YIA folder.");
                     }
                 }
             } catch (Exception problem) { error=Main.explain(problem); }

@@ -30,6 +30,17 @@ public final class FastJoin {
             IMAGES, "26048a4569614440db20ce4175feb403c30224216c9a539b16fe5eb9f274c157",
             MANAGER, "8aee81a03fb7c09a9e9844ba9388a943aef9b313ea00017b8f2a33f16f4f0f99",
             FILES, "9f902cc912c7802a08f80614f5f8d3b74f249fc5f2c0204eb759f2e74dda175e");
+    static final Map<String,String> INPUTS_23 = Map.of(
+            CORE, "1c3d21ebe044f70aac0445070022835e92e8254e93b466151115ed1462e2dce2",
+            ANIMATOR, "59d3e9a1d52dd22ad7f8a51a318b11ed2d3aeccfee743826e7bd34ed4f286266",
+            LUA, "7fd88911f9a4151abc3543f97cc8cbb955d131f333d62d187b01ca1b91b37870",
+            PRECOMPILE, "1124360a9c3c52a17dc30e23949d4e8c53251ad7e2b66a81b157e8b12adae972",
+            COMPILER, "ce143e067e0c907520530f0d9b16ae51fb65d55ed606491b319d97d111c77823",
+            BLUR, "58a8db943f789f268d643936ee1b4ad418f0de357e710b3ece3e7bc5818d33c7",
+            LOADING, "ca0320271378d8ed5b36401c002979e79eb572018da669a5520031482b6146b6",
+            IMAGES, "26048a4569614440db20ce4175feb403c30224216c9a539b16fe5eb9f274c157",
+            MANAGER, "f27be7978b3a6756d7f11ecc2cefc09fbc08641113dfbd241702a3d2b1d0cffc",
+            FILES, "d0fd5f975bc3b94d1721bcd7f485c3e0068d1cdb66baf68d6dd2d18af37ee39d");
     static final String MODULE = "zombie/scripting/objects/ScriptModule";
     static final String ITEM = "Lzombie/scripting/objects/Item;";
 
@@ -51,7 +62,7 @@ public final class FastJoin {
                     && c.desc.equals("(Ljava/lang/String;)" + ITEM)) calls.add(c);
         }
         require(calls.size() == 2, "call count");
-        // B42.22.2 iterates the module list after a miss but repeatedly asks the same
+        // Both pinned builds iterate the module list after a miss but repeatedly asks the same
         // module in slot 3, including the same imports. Never substitute the loop's
         // module in slot 6. That would change answers for unqualified names.
         for (var c : calls) {
@@ -81,12 +92,83 @@ public final class FastJoin {
         lookup.instructions.insert(done, branch);
     }
 
+    private static final String RELOAD = "yia$reloadFiles";
+    private static final String MOD_LIST = "(Ljava/lang/String;)V";
+
+    // File workers use synchronized getString while looking up the canonical
+    // spelling of an animation. Reset clears the map before init and loadMods
+    // repopulate it. Keep those three operations on getString's own monitor.
+    // The JVM releases it on every exit, including an exception in a mod.
+    static void fileIndex(ClassNode owner) {
+        require(owner.fields.stream().anyMatch(f -> f.name.equals("instance") &&
+                f.desc.equals("L"+FILES+";") && (f.access & (ACC_STATIC | ACC_FINAL)) == (ACC_STATIC | ACC_FINAL)),
+                "single file system");
+        require(owner.methods.stream().anyMatch(m -> m.name.equals("getString") &&
+                m.desc.equals("(Ljava/lang/String;)Ljava/lang/String;") &&
+                (m.access & (ACC_STATIC | ACC_SYNCHRONIZED)) == ACC_SYNCHRONIZED), "asset reader lock");
+        require(owner.methods.stream().noneMatch(m -> m.name.equals(RELOAD)), "unexpected index method");
+        var reload = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC | ACC_SYNCHRONIZED,
+                RELOAD, MOD_LIST, null, null);
+        reload.visitVarInsn(ALOAD, 0);
+        reload.visitMethodInsn(INVOKEVIRTUAL, FILES, "Reset", "()V", false);
+        reload.instructions.add(resetMarker("media"));
+        reload.visitVarInsn(ALOAD, 0);
+        reload.visitMethodInsn(INVOKEVIRTUAL, FILES, "init", "()V", false);
+        reload.instructions.add(resetMarker("mods"));
+        reload.visitVarInsn(ALOAD, 0);
+        reload.visitVarInsn(ALOAD, 1);
+        reload.visitMethodInsn(INVOKEVIRTUAL, FILES, "loadMods", MOD_LIST, false);
+        reload.visitInsn(RETURN);
+        reload.visitMaxs(2, 2);
+        owner.methods.add(reload);
+    }
+
+    static boolean singleton(AbstractInsnNode n) {
+        return n instanceof FieldInsnNode field && field.getOpcode() == GETSTATIC &&
+                field.owner.equals(FILES) && field.name.equals("instance") && field.desc.equals("L"+FILES+";");
+    }
+
+    static void useFileIndex(MethodNode m) {
+        int count = 0;
+        for (var first : m.instructions.toArray()) {
+            if (!singleton(first) || !(next(first) instanceof MethodInsnNode reset) ||
+                    !reset.owner.equals(FILES) || !reset.name.equals("Reset")) continue;
+            require(reset.getOpcode() == INVOKEVIRTUAL && reset.desc.equals("()V"), "file reset");
+            var second = next(reset);
+            var init = next(second);
+            var third = next(init);
+            var modList = next(third);
+            var load = next(modList);
+            require(singleton(second) && init instanceof MethodInsnNode method &&
+                    method.getOpcode() == INVOKEVIRTUAL && method.owner.equals(FILES) &&
+                    method.name.equals("init") && method.desc.equals("()V"), "base media index");
+            require(singleton(third) && modList instanceof VarInsnNode arg &&
+                    arg.getOpcode() == ALOAD && arg.var == 1 && load instanceof MethodInsnNode loadCall &&
+                    loadCall.getOpcode() == INVOKEVIRTUAL && loadCall.owner.equals(FILES) &&
+                    loadCall.name.equals("loadMods") && loadCall.desc.equals(MOD_LIST), "mod media index");
+            for (var n : List.of(reset, second, init, third)) m.instructions.remove(n);
+            ((MethodInsnNode)load).name = RELOAD;
+            count++;
+        }
+        require(count == 1, "file index rebuild count");
+    }
+
+    private static InsnList resetMarker(String phase) {
+        var mark=new InsnList();
+        mark.add(new FieldInsnNode(GETSTATIC,"java/lang/System","out","Ljava/io/PrintStream;"));
+        mark.add(new LdcInsnNode("[YIA] Reset "+phase));
+        mark.add(new MethodInsnNode(INVOKEVIRTUAL,"java/io/PrintStream","println","(Ljava/lang/String;)V",false));
+        return mark;
+    }
+
     // The game's single Reloading Lua badge spans all of these steps. Print
     // fixed markers only, without arguments, paths, player data or mod names.
-    static void resetProgress(ClassNode owner) {
+    static void resetProgress(ClassNode owner, boolean current) {
         var phases=new LinkedHashMap<String,String>();
-        phases.put(FILES+".init","media");
-        phases.put(FILES+".loadMods","mods");
+        if (!current) {
+            phases.put(FILES+".init","media");
+            phases.put(FILES+".loadMods","mods");
+        }
         phases.put(FILES+".loadModPackFiles","packs");
         phases.put("zombie/core/Translator.loadFiles","languages");
         phases.put(MANAGER+".Load","definitions");
@@ -97,16 +179,13 @@ public final class FastJoin {
         phases.put("zombie/ZomboidGlobals.Load","events");
         var m=owner.methods.stream().filter(f->f.name.equals("ResetLua") &&
                 f.desc.equals("(Ljava/lang/String;Ljava/lang/String;)V")).findFirst().orElseThrow();
+        if (current) useFileIndex(m);
         var seen=new ArrayList<String>();
         for (var n:m.instructions.toArray()) {
             if (!(n instanceof MethodInsnNode c)) continue;
             String phase=phases.get(c.owner+"."+c.name);
             if (phase==null) continue;
-            var mark=new InsnList();
-            mark.add(new FieldInsnNode(GETSTATIC,"java/lang/System","out","Ljava/io/PrintStream;"));
-            mark.add(new LdcInsnNode("[YIA] Reset "+phase));
-            mark.add(new MethodInsnNode(INVOKEVIRTUAL,"java/io/PrintStream","println","(Ljava/lang/String;)V",false));
-            m.instructions.insertBefore(n,mark);
+            m.instructions.insertBefore(n,resetMarker(phase));
             seen.add(phase);
         }
         require(seen.equals(new ArrayList<>(phases.values())),"reload progress order");
@@ -155,7 +234,12 @@ public final class FastJoin {
 
     // Keep the original stream, filenames, error handling, parser, checksum
     // calls and execution order. Only replace the loop that builds the text.
-    static void definitions(ClassNode owner) {
+    static void definitions(ClassNode owner, boolean current) {
+        // In 42.23.0 LoadFile lost its last boolean. The reader and each line
+        // moved back by one slot. The game still appends LF to every line.
+        String desc = current ? "(Lzombie/scripting/ScriptLoadMode;Ljava/lang/String;)V"
+                : "(Lzombie/scripting/ScriptLoadMode;Ljava/lang/String;Z)V";
+        int reader = current ? 4 : 5;
         int loops=0,steps=0,finished=0;
         for (var m:owner.methods) {
             if (m.name.equals("Load") && m.desc.equals("()V")) {
@@ -180,14 +264,15 @@ public final class FastJoin {
                 }
             }
             if (!m.name.equals("LoadFile") ||
-                    !m.desc.equals("(Lzombie/scripting/ScriptLoadMode;Ljava/lang/String;Z)V")) continue;
+                    !m.desc.equals(desc)) continue;
             for (var i:m.instructions.toArray()) {
                 if (!(i instanceof MethodInsnNode c) || !c.owner.equals("java/io/BufferedReader") ||
                         !c.name.equals("readLine")) continue;
                 var start=previous(i);
                 var branch=next(next(next(i)));
-                require(start instanceof VarInsnNode r && r.getOpcode()==ALOAD && r.var==5 &&
-                        branch.getOpcode()==IFNULL, "item line reader");
+                require(start instanceof VarInsnNode r && r.getOpcode()==ALOAD && r.var==reader &&
+                        next(i).getOpcode()==DUP && next(next(i)) instanceof VarInsnNode save &&
+                        save.getOpcode()==ASTORE && save.var==reader+1 && branch.getOpcode()==IFNULL, "item line reader");
                 var end=((JumpInsnNode)branch).label;
                 require(previous(end) instanceof JumpInsnNode back && back.getOpcode()==GOTO &&
                         next(back.label)==start,"item line loop");
@@ -202,7 +287,7 @@ public final class FastJoin {
                     if (n.getOpcode()>=0) m.instructions.remove(n);
                     n=after;
                 }
-                m.localVariables.removeIf(v->v.name.equals("inputLine") && v.index==6);
+                m.localVariables.removeIf(v->v.name.equals("inputLine") && v.index==reader+1);
                 loops++;
             }
         }
@@ -376,6 +461,36 @@ public final class FastJoin {
         return add;
     }
 
+    // Client-only mods can run after the directory scan. Follow the game's
+    // successful return branch after LuaManager.loaded.add(path), including
+    // scripts with no return value. Keep the original write and both checks.
+    static void loadedScript(ClassNode owner) {
+        int sites=0;
+        for (var m:owner.methods) {
+            if (!m.name.equals("RunLuaInternal") || !m.desc.equals("(Ljava/lang/String;Z)Ljava/lang/Object;")) continue;
+            for (var n:m.instructions.toArray()) {
+                if (n.getOpcode()!=IFEQ || !(previous(n) instanceof MethodInsnNode success)
+                        || !success.owner.equals("se/krka/kahlua/integration/LuaReturn")
+                        || !success.name.equals("isSuccess") || !success.desc.equals("()Z")
+                        || !(previous(success) instanceof VarInsnNode result) || result.getOpcode()!=ALOAD
+                        || previous(result).getOpcode()!=POP) continue;
+                require(previous(previous(result)) instanceof MethodInsnNode add && add.getOpcode()==INVOKEINTERFACE
+                        && add.owner.equals("java/util/List") && add.name.equals("add")
+                        && add.desc.equals("(Ljava/lang/Object;)Z")
+                        && previous(add) instanceof VarInsnNode path && path.getOpcode()==ALOAD && path.var==2
+                        && previous(path) instanceof FieldInsnNode list && list.getOpcode()==GETSTATIC
+                        && list.owner.equals(LUA) && list.name.equals("loaded") && list.desc.equals("Ljava/util/List;"),
+                        "completed Lua script");
+                var hook=new InsnList();
+                hook.add(new VarInsnNode(ALOAD,2));
+                hook.add(new MethodInsnNode(INVOKESTATIC,"yia/ViewpointEvents","loaded","(Ljava/lang/String;)V",false));
+                m.instructions.insert(n,hook);
+                sites++;
+            }
+        }
+        require(sites==1,"Lua completion site");
+    }
+
     static void luaLoading(ClassNode owner) {
         int steps=0,parents=0,readers=0;
         for (var m:owner.methods) {
@@ -451,7 +566,7 @@ public final class FastJoin {
         }
     }
 
-    static void prepare(ZipFile game, String name) throws Exception {
+    static void prepare(ZipFile game, String name, boolean current) throws Exception {
         String file = name + ".class";
         boolean override = name.equals(LOADING) || name.equals(COMPILER);
         boolean tuned = name.equals(LUA);
@@ -460,7 +575,7 @@ public final class FastJoin {
                 override ? Files.readAllBytes(Path.of("pzopt/overrides", file)) :
                 game.getInputStream(game.getEntry(file)).readAllBytes();
         require(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-                .equals(INPUTS.get(name)), "build");
+                .equals((current ? INPUTS_23 : INPUTS).get(name)), "build for "+name);
         for (String dir : List.of("merged", "tuned", "pzopt/overrides")) {
             require(Files.exists(Path.of(dir, file)) == ((override && dir.equals("pzopt/overrides"))
                     || (tuned && dir.equals("tuned"))), "class overlap");
@@ -469,15 +584,21 @@ public final class FastJoin {
         var owner = new ClassNode();
         input.accept(owner, tuned || name.equals(ANIMATOR) ? ClassReader.EXPAND_FRAMES : 0);
         switch (name) {
-            case CORE -> resetProgress(owner);
+            case CORE -> resetProgress(owner,current);
             case ANIMATOR -> modAnimations(owner);
             case MANAGER -> {
                 itemLookup(owner);
-                definitions(owner);
+                definitions(owner,current);
             }
-            case FILES -> modFiles(owner);
+            case FILES -> {
+                modFiles(owner);
+                if (current) fileIndex(owner);
+            }
             case PRECOMPILE, COMPILER -> parserInput(owner);
-            case LUA -> luaLoading(owner);
+            case LUA -> {
+                luaLoading(owner);
+                if (current) loadedScript(owner);
+            }
             case IMAGES -> images(owner);
             case LOADING -> artwork(owner);
             case BLUR -> resize(owner);
@@ -492,7 +613,10 @@ public final class FastJoin {
 
     public static void main(String[] args) throws Exception {
         try (var game = new ZipFile("projectzomboid.jar")) {
-            for (String name : INPUTS.keySet()) prepare(game, name);
+            boolean current = Arrays.equals(args, new String[]{"42.23.0"});
+            require(current || args.length==0, "build selection");
+            require(INPUTS.keySet().equals(INPUTS_23.keySet()), "loading class list");
+            for (String name : INPUTS.keySet()) prepare(game,name,current);
         }
     }
 }

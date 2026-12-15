@@ -23,8 +23,13 @@ final class Packages {
     }
 
     static List<Artifact> lock() throws IOException {
+        return lock(GameBuild.LEGACY);
+    }
+
+    static List<Artifact> lock(GameBuild build) throws IOException {
+        require(build.tuned(),"No packages for this game profile.");
         var items = new ArrayList<Artifact>();
-        for (String line : new String(resource("profiles/packages.lock"), StandardCharsets.UTF_8).lines().toList()) {
+        for (String line : new String(resource("profiles/"+build.resourceName("packages.lock")), StandardCharsets.UTF_8).lines().toList()) {
             if (line.isBlank() || line.startsWith("#")) continue;
             String[] fields = line.split(" +");
             require(fields.length == 3 && fields[0].matches("[a-f0-9]{64}"), "Invalid package lock");
@@ -32,7 +37,9 @@ final class Packages {
             require(asset.name().matches("[A-Za-z0-9_.-]+\\.(zip|jar)") && trusted(asset.url), "Invalid release URL");
             items.add(asset);
         }
-        require(items.size() == 4 && items.stream().map(Artifact::name).distinct().count() == 4, "Incomplete package lock");
+        int count = 4;
+        require(items.size() == count && items.stream().map(Artifact::name).distinct().count() == count,
+                "Incomplete package lock");
         return List.copyOf(items);
     }
 
@@ -85,9 +92,13 @@ final class Packages {
     }
 
     static List<Path> resolve(Path cache, boolean online, Progress progress) throws IOException {
+        return resolve(cache,online,progress,GameBuild.LEGACY);
+    }
+
+    static List<Path> resolve(Path cache, boolean online, Progress progress, GameBuild build) throws IOException {
         directory(cache);
         var items = new ArrayList<Path>();
-        for (var file : lock()) {
+        for (var file : lock(build)) {
             Path path = cache.resolve(file.name());
             progress.stage("Verifying packages", file.name());
             if (!file.valid(path)) {
@@ -120,7 +131,8 @@ final class Packages {
 
     // Only files inside the hash-pinned runtime trees are ever extracted. Ignore upstream
     // launchers, configuration tools, hooks in the game's Lua paths and uninstall scripts.
-    static void optimizer(Path archive, Path stage) throws IOException {
+    static void optimizer(Path archive, Path stage, GameBuild build) throws IOException {
+        require(build.tuned(), "Select a supported optimizer release.");
         int count = 0;
         try (var zip = new ZipFile(archive.toFile())) {
             for (var e : Collections.list(zip.entries())) {
@@ -135,20 +147,26 @@ final class Packages {
                 count++;
             }
         }
-        require(count == 1774, "Optimizer release layout changed.");
+        require(count == (build==GameBuild.CURRENT ? 1916 : 1774), "Optimizer release layout changed.");
     }
 
     // The exact manifest bytes are pinned, including the indentation and order of its modules.
     // Select core + Standard and reproduce the canonical ASCII form used by the reference.
-    static byte[] standard(byte[] manifest) throws IOException {
-        require(digest(manifest).equals("e3e78b64e7c51cfdef20309c70013beb9362cf831ed66a399b84b49664b4d476"),
+    static byte[] standard(byte[] manifest, GameBuild build) throws IOException {
+        require(build.tuned(), "Expected a tuned build.");
+        boolean current=build==GameBuild.CURRENT;
+        require(digest(manifest).equals(current ?
+                "ccaba42bd3b4bb7427b3c162dc300e839265ce7acea8bb84089637b5c7b026ab" :
+                "e3e78b64e7c51cfdef20309c70013beb9362cf831ed66a399b84b49664b4d476"),
                 "Unexpected MiniDoraCat manifest.");
         String doc = new String(manifest, StandardCharsets.UTF_8);
         // Only use the cross-platform agent. Omit the Windows loader and legacy uninstall data.
         doc = doc.substring(0, doc.indexOf("  \"loader\"")) +
                 doc.substring(doc.indexOf("  \"modules\""), doc.indexOf(",\n  \"legacyPackages\"")) + "\n}\n";
         require(digest(doc.getBytes(StandardCharsets.UTF_8))
-                        .equals("7a191ac0090b38e1e9ce9403df7778073ba003128dcc8a37517069fd14d39cc7"),
+                         .equals(current ?
+                        "52628f3b42f79b7d4bc4c236c382e0089aa10ac266cef6667a6ebc63cd95def9" :
+                        "7a191ac0090b38e1e9ce9403df7778073ba003128dcc8a37517069fd14d39cc7"),
                 "MiniDoraCat cross-platform metadata differs from the reference.");
         String[] parts = doc.split("\n    \\{\n      \"id\": \"", -1);
         require(parts.length == 6 && parts[1].startsWith("core\"") && parts[3].startsWith("client-fixes-standard\""),
@@ -165,13 +183,13 @@ final class Packages {
         return ascii.toString().getBytes(StandardCharsets.US_ASCII);
     }
 
-    static void standard(Path archive, Path stage) throws IOException {
+    static void standard(Path archive, Path stage, GameBuild build) throws IOException {
         Path dir = Files.createDirectory(stage.resolve(".mdc-patches"));
         try (var zip = new ZipFile(archive.toFile());
              var in = zip.getInputStream(zip.getEntry("MinidoracatClientPatches.jar"));
              var manifest = zip.getInputStream(zip.getEntry("manifest.json"))) {
             Files.copy(in, dir.resolve("MinidoracatClientPatches.jar"));
-            Files.write(dir.resolve("state.json"), standard(manifest.readAllBytes()), StandardOpenOption.CREATE_NEW);
+            Files.write(dir.resolve("state.json"), standard(manifest.readAllBytes(), build), StandardOpenOption.CREATE_NEW);
         }
     }
 }

@@ -10,7 +10,8 @@ public final class Check {
     }
 
     public static void main(String[] args) throws Exception {
-        check(args.length==3 && Set.of("uncapped","saved").contains(args[0]) &&
+        boolean current=args.length==4 && "42.23.0".equals(args[3]);
+        check((args.length==3 || current) && Set.of("uncapped","saved").contains(args[0]) &&
                 Set.of("true","false").contains(args[2]), "Expected the frame limit and game memory profile");
         boolean uncapped = "uncapped".equals(args[0]);
         var heap=new yia.launch.GameMemory(Integer.parseInt(args[1]),Boolean.parseBoolean(args[2]));
@@ -18,29 +19,47 @@ public final class Check {
         check(Runtime.getRuntime().maxMemory()==expected,"Unexpected Java maximum");
         var agents = ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
                 .filter(x -> x.startsWith("-javaagent:")).toList();
-        check(agents.equals(Profile.AGENTS), "Agent order changed");
+        check(agents.equals(current ? Profile.CURRENT_AGENTS : Profile.AGENTS), "Agent order changed");
         var loader = Check.class.getClassLoader();
         for (String name : java.util.stream.Stream.concat(Bridge.TUNED.stream(), Bridge.JOIN.stream()).toList()) {
             Class.forName(name.replace('/', '.'), false, loader).getDeclaredMethods();
             check(Bridge.observed.contains(name), "Missing tuning for " + name);
         }
-        int count = 0;
-        try (var jar = new ZipFile(".mdc-patches/MinidoracatClientPatches.jar")) {
-            for (var entry : Collections.list(jar.entries())) {
-                String file = entry.getName();
-                if (!file.matches("mdc/m/(core|client-fixes-standard)/patched/.+\\.class")) continue;
-                String name = file.split("/patched/")[1].replace('/', '.');
-                Class.forName(name.substring(0,name.length()-6), false, loader).getDeclaredMethods();
-                count++;
-            }
+        if (current && !Bridge.JOIN.isEmpty()) {
+            var files = Class.forName("zombie.ZomboidFileSystem", false, loader);
+            var rebuild = files.getDeclaredMethod("yia$reloadFiles", String.class);
+            check(rebuild.isSynthetic() && java.lang.reflect.Modifier.isSynchronized(rebuild.getModifiers()),
+                    "Missing media index protection");
         }
-        String status = (String)Class.forName("zombie.mdc.MdcAgent").getMethod("status").invoke(null);
-        check(count == 19 && status.contains("applied=19 mismatched=0") &&
-                Bridge.observed.size() == 10 + Bridge.TUNED.size() + Bridge.JOIN.size(), status);
-        System.out.println(status);
+        int total=current ? 22 : 19;
+        int shared=current ? 12 : 10;
+        {
+            int count = 0;
+            try (var jar = new ZipFile(".mdc-patches/MinidoracatClientPatches.jar")) {
+                for (var entry : Collections.list(jar.entries())) {
+                    String file = entry.getName();
+                    if (!file.matches("mdc/m/(core|client-fixes-standard)/patched/.+\\.class")) continue;
+                    String name = file.split("/patched/")[1].replace('/', '.');
+                    Class.forName(name.substring(0,name.length()-6), false, loader).getDeclaredMethods();
+                    count++;
+                }
+            }
+            String status = (String)Class.forName("zombie.mdc.MdcAgent").getMethod("status").invoke(null);
+            check(count == total && status.contains("applied="+total+" mismatched=0") &&
+                    Bridge.observed.size() == shared + Bridge.TUNED.size() + Bridge.JOIN.size(), status);
+            System.out.println(status);
+        }
         var config = Class.forName("pzopt.Config");
         var value = config.getMethod("value", String.class);
         var values = Profile.settings(uncapped);
+        if (current) {
+            var pipeline=Class.forName("zombie.core.textures.TextureIDAssetManager",false,loader);
+            check(pipeline.getDeclaredMethod("yia$waitLowMemory").isSynthetic(),
+                    "Missing low-memory texture wait");
+            int mb=Profile.textureBufferMb();
+            values.put("textureBufferMb",Integer.toString(mb));
+            check(config.getField("TEXTURE_BUFFER_MB").getInt(null)==mb,"Wrong native texture watermark");
+        }
         if (!heap.fixed()) {
             values.put("gcPreTouch","false");
             values.put("gcHeapFixed","false");
@@ -60,7 +79,7 @@ public final class Check {
         check((Boolean)Class.forName("pzopt.Overrides").getMethod("enabled").invoke(null), "Optimizer disabled");
         check(Arrays.stream(Class.forName("zombie.iso.IsoWorld").getDeclaredMethods())
                 .anyMatch(m -> m.getName().equals("pzoptSortZombiesByScore")), "World override missing");
-        System.out.println("Verified 19 Standard classes, 10 shared classes, " + values.size() + " settings, " +
+        System.out.println("Verified "+total+" Standard classes, "+shared+" shared classes, " + values.size() + " settings, " +
                 (uncapped ? "uncapped" : "saved cap") + ", " + heap.label());
     }
 }

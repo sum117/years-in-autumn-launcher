@@ -1,7 +1,10 @@
 YEARS IN AUTUMN
-Project Zomboid 42.22.2  /  Windows and Linux x64
+Project Zomboid 42.23.0 and 42.22.2  /  Windows and Linux x64
 
-1. Open Steam. Install the supported game build and launch it normally once.
+Check Discord for the server build. Let Steam finish updating your game
+and Workshop items. The client, server and mods must be compatible.
+
+1. Open Steam. Launch the supported game normally once.
    Close the game and keep Steam running.
 2. Register with the community and subscribe to the server collection.
    Discord     https://discord.gg/hCEdeJwNzq
@@ -17,13 +20,24 @@ Project Zomboid 42.22.2  /  Windows and Linux x64
 
 Use Tuned menu to start the optimized client without connecting.
 Use Normal game for your usual Steam installation and saves.
+On 42.23.0 you can also open Settings, select Use installed Steam files
+without optimizers and Save. This keeps the YIA memory slider, Join YIA
+and a separate player folder. Each mode has its own mod selection.
+
+Keep the server collection installed. Leave server mods off at the menu.
+Project Zomboid loads the server list when you connect.
 
 In Settings, drag Game memory to choose your Java heap limit, then Save.
 Auto selects the 6 GiB server minimum where possible. Machines with less
-memory get a lower limit and a warning. MiniDoraCat recommends 32 GB of
-system RAM. Your saved FPS limit stays in effect by default.
+memory get a lower limit and a warning. Your saved FPS limit stays in
+effect by default. YIA uses MiniDoraCat Standard on both builds. On
+42.23 it uses a smaller texture queue if the system reports under 30 GiB
+of RAM. For 42.22.2, the authors recommend 32 GB for Standard.
 
-For optional ZombieBuddy and Viewpoint support, see README.md.
+ZombieBuddy is optional. Check README.md for compatible client mods.
+Leave YIA loading and display fixes on for Viewpoint 0.1.7.1 building
+controls in 42.23. Check each add-on separately.
+Leave versions marked for 42.22 only off on 42.23.
 If joining is slow, look for join-times.txt in Settings > Open folder.
 It includes stage times, RAM, CPU and disk readings. It stays on your PC.
 

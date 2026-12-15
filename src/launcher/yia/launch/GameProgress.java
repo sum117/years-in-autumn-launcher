@@ -66,6 +66,7 @@ final class GameProgress {
             var out=new StringBuilder();
             if (toMenu>=0) out.append("Game process to menu = ").append(toMenu).append('\n');
             if (startupLua>=0) out.append("Startup Lua = ").append(startupLua).append('\n');
+            span(out,"Connection setup to loading screen exit","Connecting / Waiting for the server",EXIT);
             span(out,"Connection setup to first mod","Connecting / Waiting for the server","First server mod entry");
             span(out,"First mod to server scripts ready","First server mod entry",READY);
             span(out,"Workshop checks and updates","Checking Workshop items / Steam","Checking server mods / Installed files");
@@ -136,6 +137,8 @@ final class GameProgress {
     private boolean inWorld;
     private final long start;
     private final Path report;
+    private final GameBuild build;
+    private long textureLimit=-1;
     private final List<String> stages = new ArrayList<>();
     private long connectedAt = -1, connectedFor = -1;
     private boolean interfaceOff;
@@ -159,6 +162,8 @@ final class GameProgress {
     private String lastStage="Starting game";
     private boolean closed;
     private long texturePeak=-1;
+    private static final java.util.regex.Pattern TEXTURE_LIMIT = java.util.regex.Pattern.compile(
+            "\\[MinidoracatJavaPatch\\]\\[TexPipelineGuard\\] active vanillaLimitBytes=[0-9]{1,13} effectiveLimitBytes=([0-9]{1,13})");
     private static final java.util.regex.Pattern TEXTURE_PEAK = java.util.regex.Pattern.compile(
             "\\[MinidoracatJavaPatch\\]\\[TexPipelineGuard\\] (?:bytes=[0-9]+ )?hwmBytes=([0-9]{1,13})(?: .*|$)");
 
@@ -167,6 +172,11 @@ final class GameProgress {
     }
 
     GameProgress(Progress ui, boolean joining, long start, Path report) {
+        this(ui, joining, start, report, GameBuild.LEGACY);
+    }
+
+    GameProgress(Progress ui, boolean joining, long start, Path report, GameBuild build) {
+        this.build=build;
         this.report = report;
         this.ui = ui;
         this.joining = joining;
@@ -207,8 +217,10 @@ final class GameProgress {
 
     private void save(String end) {
         if (report==null || !(attempted || joining)) return;
-        String summary = "Years in Autumn  |  Build " + Profile.BUILD +
+        String summary = "Years in Autumn  |  Build " + build.version +
                 "\nMilliseconds from launch request. Timings use the game’s console events.\n"+
+                "Client = "+(build.tuned() ? "YIA + MiniDoraCat + PZ Optimization" : "Steam game without optimizers")+"\n"+
+                (textureLimit<0 ? "" : "Active texture queue limit (MiB) = "+(textureLimit>>20)+"\n")+
                 (menuReached ? "Startup mod entries = "+startupMods+"\n" : "")+
                 "Login attempts seen = "+attempts+"\nMod entries seen on last attempt = "+modCount+"\n"+
                 (canCompare() ?
@@ -258,6 +270,7 @@ final class GameProgress {
         String message = line.substring(cut + 2);
         if (line.startsWith("WARN : Multiplayer ") && message.startsWith("ReceiveAccessDenied: ")) {
             connected = inWorld = false;
+            connectedAt = -1;
             attempted = true;
             if (message.startsWith("ReceiveAccessDenied: Wrong username or password")) {
                 milestone("Check your server login", "Retry in the game with your registered name");
@@ -293,6 +306,8 @@ final class GameProgress {
             return;
         }
         if (!inWorld && message.startsWith("[MinidoracatJavaPatch][TexPipelineGuard] ")) {
+            var limit=TEXTURE_LIMIT.matcher(message);
+            if (build.tuned() && limit.matches()) textureLimit=Long.parseLong(limit.group(1));
             var peak=TEXTURE_PEAK.matcher(message);
             if (peak.matches()) texturePeak=Math.max(texturePeak,Long.parseLong(peak.group(1)));
             return;
@@ -385,6 +400,12 @@ final class GameProgress {
                 milestone(joining ? "Continue in the game" : "Main menu", joining ? "Sign in to YIA there" : "Choose a game");
             }
             case "ConnectToServerState: Start" -> {
+                // Direct joins can reach setup without a UDPConnecting line. Count the
+                // attempt once and report only the intervals whose endpoints we saw.
+                if (connectedAt < 0 || connected) {
+                    attempts++;
+                    connectedAt = -1;
+                }
                 attempted = true;
                 newAttempt();
                 connected = true;
@@ -400,6 +421,7 @@ final class GameProgress {
             case "ConnectToServerState: CheckMods" -> milestone("Checking server mods", "Installed files");
             case "ConnectToServerState: Fail" -> {
                 connected = false;
+                connectedAt = -1;
                 milestone("Connection stopped", "Check the game for details");
                 save("Connection stopped");
             }

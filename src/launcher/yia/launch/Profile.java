@@ -22,6 +22,11 @@ public final class Profile {
             "-javaagent:bridge.jar=tuned",
             "-javaagent:pzopt/agent/pzopt-agent.jar");
 
+    public static final List<String> CURRENT_AGENTS = List.of(
+            AGENTS.get(0),
+            "-javaagent:bridge.jar=b42230",
+            "-javaagent:pzopt/agent/pzopt-agent.jar");
+
     private Profile() {}
 
     static List<String> lines(String file) throws IOException {
@@ -44,6 +49,16 @@ public final class Profile {
         return result;
     }
 
+    // Match MiniDoraCat's standard and low-memory watermarks. This limits
+    // queued native buffers independently of the player's chosen Java heap.
+    static int textureBufferMb(long physical) {
+        return Main.recommended(physical) ? 4096 : 64;
+    }
+
+    public static int textureBufferMb() {
+        return textureBufferMb(Main.memory());
+    }
+
     static Path java(Path steam) {
         return steam.resolve(WINDOWS ? "jre64/bin/java.exe" : "jre64/bin/java");
     }
@@ -56,6 +71,11 @@ public final class Profile {
     }
 
     static List<String> command(Path steam, Path home, boolean unlimited) throws IOException {
+        return command(steam,home,unlimited,GameBuild.LEGACY);
+    }
+
+    static List<String> command(Path steam, Path home, boolean unlimited, GameBuild build) throws IOException {
+        require(build.tuned(), "A tuned command needs a supported optimizer profile.");
         var result = new ArrayList<String>();
         result.add(java(steam).toString());
         result.addAll(List.of("--enable-native-access=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED",
@@ -67,7 +87,8 @@ public final class Profile {
         result.add("-Dzomboid.steam=1");
         result.add("-Dzomboid.znetlog=1");
         settings(unlimited).forEach((k, v) -> result.add("-Dpzopt." + k + "=" + v));
-        result.addAll(AGENTS);
+        if (build==GameBuild.CURRENT) result.add("-Dpzopt.textureBufferMb="+textureBufferMb());
+        result.addAll(build.agents());
         return result;
     }
 
@@ -77,7 +98,12 @@ public final class Profile {
 
     static List<String> game(Path steam, Path data, boolean unlimited, boolean connect, boolean fast,
                              GameMemory heap) throws IOException {
-        var result = command(steam, data.resolve("home"), unlimited);
+        return game(steam,data,unlimited,connect,fast,heap,GameBuild.LEGACY);
+    }
+
+    static List<String> game(Path steam, Path data, boolean unlimited, boolean connect, boolean fast,
+                             GameMemory heap, GameBuild build) throws IOException {
+        var result = command(steam, data.resolve("home"), unlimited,build);
         heap.apply(result);
         if (fast) result.add("-Dyia.fastJoin=true");
         result.addAll(List.of("-cp", "." + File.pathSeparator + GAME_JAR, MAIN, "-cachedir=" + data.resolve("player")));
@@ -101,6 +127,10 @@ public final class Profile {
     }
 
     static void preferences(Path data, Path original) throws IOException {
+        preferences(data,original,true);
+    }
+
+    static void preferences(Path data, Path original, boolean tuned) throws IOException {
         directory(data.resolve("home"));
         Path dest = data.resolve("player");
         directory(dest);
@@ -113,6 +143,7 @@ public final class Profile {
                 Files.write(options, bytes, StandardOpenOption.CREATE_NEW);
             }
         }
+        if (!tuned) return;
         directory(dest.resolve("pzopt"));
         Path frameCap = dest.resolve("pzopt/framecap.ini");
         if (!Files.exists(frameCap, NOFOLLOW_LINKS)) Files.writeString(frameCap,

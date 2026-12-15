@@ -12,11 +12,14 @@ public final class Main {
     static final int NORMAL = 42;
     static final String COLLECTION = "https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868";
 
-    record Options(Path game, Path data, String action, boolean offline, boolean unlimited, boolean fast) {
+    record Options(Path game, Path data, String action, boolean offline, boolean unlimited, boolean fast, boolean plain) {
+        Options(Path game, Path data, String action, boolean offline, boolean unlimited, boolean fast) {
+            this(game,data,action,offline,unlimited,fast,false);
+        }
         static Options parse(String[] args) throws IOException {
             Path game = null;
             Path data = defaultData();
-            boolean offline = false, unlimited = false, fast = true;
+            boolean offline = false, unlimited = false, fast = true, plain = false;
             String action = "";
             for (int i=0; i<args.length; i++) {
                 switch (args[i]) {
@@ -29,6 +32,7 @@ public final class Main {
                     case "--offline" -> offline = true;
                     case "--uncapped" -> unlimited = true;
                     case "--reference" -> fast = false;
+                    case "--plain" -> plain = true;
                     case "--prepare", "--verify", "--join", "--menu" -> {
                         require(action.isEmpty(), "Choose one action.");
                         action = args[i];
@@ -39,8 +43,9 @@ public final class Main {
             require(game != null, "Start YIA from the extracted folder or use --game with the installed game directory.");
             if (!Files.isRegularFile(game.resolve(Profile.GAME_JAR)) && Files.isDirectory(game.resolve("projectzomboid")))
                 game = game.resolve("projectzomboid");
+            require(!plain || (fast && !unlimited), "Use --plain without --uncapped or --reference.");
             return new Options(game.toAbsolutePath().normalize(), data.toAbsolutePath().normalize(),
-                    action, offline, unlimited, fast);
+                    action, offline, unlimited, fast, plain);
         }
     }
 
@@ -76,21 +81,38 @@ public final class Main {
         try {
             Options options = Options.parse(args);
             Path app = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            GameBuild build;
+            try {
+                build=GameBuild.detect(options.game());
+            } catch (IOException unavailable) {
+                if (!options.action().isEmpty()) throw unavailable;
+                build=GameBuild.UNKNOWN;
+            }
             if (options.action().isEmpty()) {
-                SwingUtilities.invokeAndWait(() -> Window.open(options, app));
+                GameBuild detected=build;
+                SwingUtilities.invokeAndWait(() -> Window.open(options,app,detected));
                 return;
             }
+            var selected=Preferences.load(options,build);
+            build=build.selection(selected);
+            build.checkOptions(options);
             Progress reports = (phase, detail, done, total) -> {
                 if (total < 0 || done == total) System.out.println(phase + "  " + detail);
             };
-            var install = new Install(options.game(), options.data(), app, reports);
+            var install = new Install(options.game(), options.data(), app, reports,build);
             try (var session = new Session(install)) {
                 switch (options.action()) {
-                    case "--prepare" -> install.setup(!options.offline());
-                    case "--verify" -> session.verify(Preferences.load(options));
+                    case "--prepare" -> {
+                        if (build.tuned()) install.setup(!options.offline());
+                        else session.verify(selected);
+                    }
+                    case "--verify" -> session.verify(selected);
                     case "--join", "--menu" -> {
-                        if (!recommended(memory())) System.out.println("MiniDoraCat Standard recommends 32 GB of system memory.");
-                        var selected = Preferences.load(options);
+                        if (build==GameBuild.STEAM) System.out.println("Steam client "+build.version+
+                                " without optimizers. Joining requires the same server build.");
+                        if (build==GameBuild.LEGACY && !recommended(memory())) System.out.println("MiniDoraCat Standard recommends 32 GB of system memory.");
+                        if (build==GameBuild.CURRENT) System.out.println("YIA 42.23.0 with MiniDoraCat 0.3.15. Native buffer threshold "+
+                                Profile.textureBufferMb()+" MiB.");
                         if (selected.heap().limit() < GameMemory.TARGET)
                             System.out.println("Below YIA's 6 GiB memory target. Long waits and crashes are possible.");
                         int code = session.play(false, !options.offline(), options.action().equals("--join"), selected, start);
@@ -103,7 +125,8 @@ public final class Main {
         } catch (Exception e) {
             String reason = explain(e);
             System.err.println(reason);
-            if (!GraphicsEnvironment.isHeadless() && Profile.WINDOWS) {
+            boolean check=Arrays.asList(args).contains("--prepare") || Arrays.asList(args).contains("--verify");
+            if (!check && !GraphicsEnvironment.isHeadless() && Profile.WINDOWS) {
                 JOptionPane.showMessageDialog(null, reason, "Years in Autumn", JOptionPane.ERROR_MESSAGE);
             }
             System.exit(1);

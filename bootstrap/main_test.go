@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+func TestCommandCheck(t *testing.T) {
+	for _, args := range [][]string{{"--verify"}, {"--offline", "--prepare"}, {"--game", "game", "--data", "data", "--verify", "--uncapped"}} {
+		if !commandCheck(args) {
+			t.Errorf("expected a noninteractive check for %q", args)
+		}
+	}
+	for _, args := range [][]string{nil, {"--join"}, {"--game", "--verify"}, {"--data", "--prepare"}, {"--steam", "game", "--verify"}} {
+		if commandCheck(args) {
+			t.Errorf("unexpected noninteractive mode for %q", args)
+		}
+	}
+}
+
 func TestLibraries(t *testing.T) {
 	here := t.TempDir()
 	one, two := filepath.Join(here, "Extra Library"), filepath.Join(here, "Öðrum")
