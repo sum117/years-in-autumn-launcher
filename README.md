@@ -75,9 +75,21 @@ The game and server decide which mods can run after joining. Client add-ons can 
 
 ### Optional Steam shortcut
 
-The [Workshop launcher](https://github.com/sum117/years-in-autumn-launcher/blob/main/docs/workshop.md) is in development. The current preview uses the portable downloads above. Subscribing to the server collection alone won't open this launcher.
+The optional [Years in Autumn Launcher Steam Workshop item (`3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) delivers `YIA.jar` directly through Steam without extracting a separate executable. Subscribe to it (leave it **off** in **Mods**), wait for Steam to finish downloading, save any existing launch options, and paste the matching line into **Project Zomboid → Properties → General → Launch Options**. See [docs/workshop.md](docs/workshop.md) for full details and rollback steps.
 
-You can open YIA directly. To show the launcher when you press **Play** in Steam, save your current launch options first. In **Project Zomboid → Properties → General → Launch Options**, use the line for your platform. Replace the example path with the absolute path to your extracted executable. Keep `%command%` as written.
+**Steam Workshop launch option (Windows preview, adjust `C:\Windows` if needed):**
+
+```text
+"C:\Windows\System32\conhost.exe" --headless .\jre64\bin\java.exe -Xmx32m -jar ..\..\workshop\content\108600\3857735887\mods\YIALauncher\Start.jar %command%
+```
+
+**Steam Workshop launch option (Linux):**
+
+```text
+/usr/bin/env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS -u JDK_JAVA_OPTIONS -u CLASSPATH ./projectzomboid/jre64/bin/java -Xmx32m -jar ../../workshop/content/108600/3857735887/mods/YIALauncher/Start.jar %command%
+```
+
+If Project Zomboid and your Workshop folder are in different Steam libraries (or if you prefer the standalone portable archive), you can open YIA directly or point Steam Launch Options at your extracted executable instead. Replace the example path below with the absolute path to your extracted executable and keep `%command%` as written.
 
 Windows example
 

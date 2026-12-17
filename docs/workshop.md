@@ -1,8 +1,20 @@
 # Steam Workshop launcher
 
-**In development.** There is no public launcher item or verified launch option yet. The [portable launcher](../README.md#optional-steam-shortcut) remains available.
+**Published:** [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64 (launcher `0.2.2`, Steam manifest `6128460583434417560`). The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
 
-The optional item is designed to deliver YIA through Steam. Once the item is available, subscribe, wait for the download and copy the line for your operating system from its Workshop page into **Project Zomboid → Properties → General → Launch Options**. Save your previous options first. Use the default launch mode when you press **Play**. Leave the launcher off in **Mods**. It has no Lua scripts or server dependencies.
+Subscribe to the Workshop item and the [YIA collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868), wait for downloads to finish, and copy the line for your operating system into **Project Zomboid → Properties → General → Launch Options**. Save your previous options first. Use the default launch mode when you press **Play**. Leave `YIALauncher` and the server pack off in **Mods**. The item has no Lua scripts or server dependencies.
+
+**Windows** *(native Steam preview — adjust `C:\Windows` if Windows is installed elsewhere)*:
+
+```text
+"C:\Windows\System32\conhost.exe" --headless .\jre64\bin\java.exe -Xmx32m -jar ..\..\workshop\content\108600\3857735887\mods\YIALauncher\Start.jar %command%
+```
+
+**Linux**:
+
+```text
+/usr/bin/env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS -u JDK_JAVA_OPTIONS -u CLASSPATH ./projectzomboid/jre64/bin/java -Xmx32m -jar ../../workshop/content/108600/3857735887/mods/YIALauncher/Start.jar %command%
+```
 
 The launch option runs Java code from the item with your user account. Steam can update that code when you are subscribed. Only use a launcher you trust. To go back, restore or clear the launch options **before** unsubscribing. If Play closes immediately, restore your options first, check that Steam finished downloading the item, then check the installation layout.
 
