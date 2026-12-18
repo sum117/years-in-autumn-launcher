@@ -297,6 +297,16 @@ Build 42.23.0 on Windows places its native libraries next to `ProjectZomboid64.e
 
 The corrected copy step reproduced the 17 files exactly and excluded unrelated DLLs, logs, configuration, the original game executable and ZombieBuddy files. The test uses placeholder libraries. It cannot demonstrate loading them, Steam authentication, or gameplay on Windows. The game JAR hash, optimizer inputs, agent order and server checksum policy are unchanged.
 
+### Windows 11 setup and sign-in checks for 0.2.2
+
+We ran the published Workshop JARs in a Windows 11 x64 VM with the 42.23.0 Windows dedicated server's Java 25 runtime and matching game JAR, client Lua and shaders, and a partial native library set. The game executable and four client-only DLLs were file placeholders. The documented command reached YIA with a simulated Steam app ID and default command in a library path containing spaces. The VM session had no desktop access, so Swing could not open a window.
+
+Command-line setup downloaded all four locked packages. All 2,018 reference files matched and all four agent checks passed. A separate offline verification passed. Setup also passed with cached packages and an accented character and space in the Windows profile path.
+
+We ran the 42.23.0 Lua connection functions in the game's Lua runtime with and without the optimizer agents, using simulated Steam replies, controls and an account. A failed details query stopped the automatic invite before login. Connecting from the saved account reached the game's connection function independently. A successful query opened the login form, but the saved account did not fill in. `BootstrapConnectPopup` passes the port as text to `ServerConnectPopup:setServer`, which compares it with a numeric `Server:getPort()`. The same fixture filled the fields when given a numeric port.
+
+The VM restricts outbound game traffic. These checks cover setup and menu logic only. They cannot establish why a particular player's lookup failed, whether Steam's Play button opened the window, or whether a Windows client joined the world.
+
 ### Windows 0.2.1 report
 
 A player reported a VirusTotal detection from Trapmine on the unsigned Windows 0.2.1 bootstrap. The [file report](https://www.virustotal.com/gui/file/952bfce6cafddb004178bca696ea197a1247498d7e5861c273babff37f37c66b/detection) refers to the extracted executable. We checked it against a fresh download from GitHub.

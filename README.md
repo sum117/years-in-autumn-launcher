@@ -6,7 +6,7 @@ A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Pr
 
 [Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-0.2.2-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-0.2.2-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
 
-**Windows setup** — Preview 0.2.1 can report missing game files on a complete Windows installation. The fix recognizes the game DLLs next to `ProjectZomboid64.exe`. Leave the files where Steam installed them. If you have an older generated copy, use **Repair** in Settings. Windows testing so far covers setup with a simulated file layout. A native Windows playtest is pending.
+**Windows setup** — Preview 0.2.1 can report missing game files on a complete Windows installation. The fix recognizes the game DLLs next to `ProjectZomboid64.exe`. Leave the files where Steam installed them. If you have an older generated copy, use **Repair** in Settings. Setup and verification passed in a Windows 11 test environment with a partial game installation. Steam Play and Windows gameplay still need testing. [Sign-in and manual join instructions](docs/workshop.md#joining-on-build-42230).
 
 **Security** — Windows builds are unsigned. A player reported a Trapmine detection on the 0.2.1 executable. The file hash matches the published build. The detection is unresolved. Keep protection enabled and use regular Steam if a file is flagged. See [verification notes](docs/verification.md#windows-installer).
 
@@ -30,7 +30,7 @@ YIA checks the game JAR by SHA-256. Each supported build uses its own verified o
 3. Extract the **whole archive** to a separate folder outside Steam. Keep `YIA.jar` beside the executable. Use your regular account without administrator privileges.
 4. On Windows, open `YIA.exe`. On Linux, run `./YIA`. If prompted, select the folder that Steam opens under **Manage → Browse local files**.
 5. Choose **Set up and join**. Review the download prompt. The launcher verifies the game and packages, builds a separate local copy and tests it. Choose **Join YIA** on future visits. For the unmodified 42.23.0 game with a separate YIA profile, enable the Steam files option, choose **Save**, then **Join YIA** or **YIA menu**.
-6. Sign in with your registered name **inside Project Zomboid**. Steam and the game handle authentication, downloads and server checks. Never enter a Steam password in a launcher.
+6. Sign in with your registered name **inside Project Zomboid**. On 42.23.0 leave **Server Password** blank and use your YIA game password under **Account Password**. [If the fields are blank or the server lookup fails, follow these steps](docs/workshop.md#joining-on-build-42230). Steam and the game handle authentication, downloads and server checks. Never enter a Steam password in a launcher.
 
 The first tuned setup downloads about 39 MB on 42.23 or 37 MB on 42.22. Reserve at least 11 GB for the game copy, plus space for the Workshop collection, game caches and saves. Repair and upgrades need room for another copy while it is being verified.
 
@@ -178,7 +178,7 @@ A network shutdown occurs on normal exits too. If you disconnected unexpectedly,
 
 * **Missing game** — Select Steam's game folder, including its bundled runtime. A folder picker on Linux uses Zenity or KDialog if available. You can always specify `--game`.
 * **Linux permissions** — Extract on a filesystem that permits execution. Use `chmod +x YIA` if the executable bit was lost.
-* **Steam server query fails** — Check Steam is online and use Discord for server status. You can open **Tuned menu** and use the game's server browser.
+* **Steam server query fails** — Check server status, then use **Tuned menu → Join → Add Server**. Enter IP `66.51.99.128`, port `16261` and leave **Server Password** blank. [Add your existing YIA account and connect](docs/workshop.md#join-manually).
 * **Startup error** — Check the `console.txt` in the [active player folder](#profiles-updates-and-rollback) or the verification error file named by the launcher. Remove usernames, account IDs, network details and paths before sharing an excerpt. Keep generated game files and logs private.
 
 ## Validation and limits
@@ -193,7 +193,7 @@ In [six Horde Master comparisons](docs/verification.md#packaged-launcher-and-sto
 
 See [what we tested](docs/verification.md) for cold starts, mod updates, frame times, visibility and the differences between platforms.
 
-Linux x64 is the primary test platform. Windows x64 is a preview. We have yet to verify this release on a native Windows PC or through a live Steam server join. The launcher uses experimental optimizer features. FPS depends on the machine, graphics settings, camera and scene. The upstream benchmarks use different conditions.
+Linux x64 is the primary test platform. Windows x64 is a preview. Windows gameplay and live Steam joins remain unverified. The launcher uses experimental optimizer features. FPS depends on the machine, graphics settings, camera and scene. The upstream benchmarks use different conditions.
 
 The visibility checks cover a defined set of camera returns, character draws and Horde Master orders. The launcher cannot force a server to materialize zombies or change server-side player safety. Some sessions have shown a game object synchronization error on both the original and tuned clients. Report reproducible issues with the launcher version, game version and steps.
 

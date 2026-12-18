@@ -18,6 +18,16 @@ and Workshop items. The client, server and mods must be compatible.
    On later visits select Join YIA. Use your registered name in the game.
    Project Zomboid handles the login and server checks.
 
+On 42.23.0, "You are about to connect to" is the game login.
+Leave Server Password blank. Enter your registered YIA username and
+game password even if you saved them before. Leave Use Steam Relay off.
+
+If Server Invite fails, use Back or restart through Tuned menu.
+Choose Join. Connect beside your saved account or choose Add Server.
+Enter Years in Autumn, IP 66.51.99.128 and port 16261. Leave Server
+Password blank and save. Under Add New Account enter your existing YIA
+name and game password. Save and press Connect.
+
 Use Tuned menu to start the optimized client without connecting.
 Use Normal game for your usual Steam installation and saves.
 On 42.23.0 you can also open Settings, select Use installed Steam files

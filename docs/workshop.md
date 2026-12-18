@@ -2,7 +2,10 @@
 
 **Published:** [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64 (launcher `0.2.2`, Steam manifest `6128460583434417560`). The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
 
-Subscribe to the Workshop item and the [YIA collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868), wait for downloads to finish, and copy the line for your operating system into **Project Zomboid → Properties → General → Launch Options**. Save your previous options first. Use the default launch mode when you press **Play**. Leave `YIALauncher` and the server pack off in **Mods**. The item has no Lua scripts or server dependencies.
+1. [Register in Discord](https://discord.gg/hCEdeJwNzq) if you're new. Subscribe to the [launcher](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) and the [YIA collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868). Wait for Steam to finish downloading.
+2. Run Project Zomboid 42.23.0 normally once. Leave `YIALauncher` and the server pack off in **Mods**. Close the game and keep Steam signed in. Allow 11 GB free on the drive with your user profile (usually C: on Windows).
+3. In Steam, right-click **Project Zomboid → Properties → General → Launch Options**. Save your previous options and replace them with the full line below for your system. Keep `%command%` exactly as written.
+4. Press **Play** and choose the default launch option (**64 Bit** on Windows).
 
 **Windows** *(native Steam preview — adjust `C:\Windows` if Windows is installed elsewhere)*:
 
@@ -17,6 +20,28 @@ Subscribe to the Workshop item and the [YIA collection](https://steamcommunity.c
 ```
 
 The launch option runs Java code from the item with your user account. Steam can update that code when you are subscribed. Only use a launcher you trust. To go back, restore or clear the launch options **before** unsubscribing. If Play closes immediately, restore your options first, check that Steam finished downloading the item, then check the installation layout.
+
+## Joining on Build 42.23.0
+
+Leave **Game memory** on **Auto** to start. Choose **Set up and join** and review the download prompt. On later visits choose **Join YIA**. When the launcher says **Continue in the game**, switch to Project Zomboid (Alt+Tab on Windows).
+
+* **Server Invite** → **Contacting server...** means the game is asking Steam for server details. Wait for the sign-in screen.
+* **You are about to connect to** is the normal sign-in screen. Check `66.51.99.128:16261`. Leave **Server Password** blank. Enter your registered YIA name under **Account Username** and your existing game password under **Account Password**. Leave **Use Steam Relay** off and press **Connect**. Only first-time players choose a new game password. Never enter your Steam password.
+* **Blank fields or missing favourites** can happen even if you played before. YIA has a separate player folder and Build 42.23.0 can miss saved details on this screen. Use your existing account. You don't need to register again.
+
+### Join manually
+
+If you see **The server failed to respond**, **steamRequestServerDetails() returned false**, or never reach sign-in, check that Steam is online and the server is up. Use **Back** when available. Otherwise close the game and choose **Tuned menu** in YIA. This keeps the optimizers and skips the automatic invite. You can also use **Tuned menu** on the first launch and accept the same setup prompt.
+
+1. In Project Zomboid choose **Join**. If your server and account are listed, select **Connect** beside the account.
+2. Otherwise choose **Add Server**. Name it **Years in Autumn**. Enter IP `66.51.99.128` and port `16261` in separate fields. Leave **Server Password** blank and choose **Save**.
+3. Under that server choose **Add New Account**. Enter your registered YIA username and game password. Leave **Use Steam Relay** off. Choose **Save** and then **Connect**. This adds a local entry for your existing account.
+
+If manual join also fails, try **Normal game** and connect to the same server. Tell staff which step stopped, the exact message, time and time zone, and whether either route worked. Hide account details in screenshots. Keep passwords and raw logs private.
+
+### If Play closes before YIA opens
+
+Restore your previous Launch Options first. Confirm the regular game opens. In Steam choose **Manage → Browse local files**. On Windows check for `jre64\bin\java.exe` inside the game folder. Go up two folders to `steamapps`, then open `workshop\content\108600\3857735887\mods\YIALauncher`. Check for both `Start.jar` and `YIA.jar`. Wait for downloads to finish before retrying. For split libraries, leave the shortcut cleared and follow the [portable setup](../README.md). Keep antivirus protection enabled and use regular Steam if a file is flagged.
 
 ## What runs
 

@@ -48,7 +48,10 @@ def description(item):
             '', '[b]Windows preview[/b] (native Steam test pending, adjust C:\\Windows if needed)',
             '[code]' + windows + '[/code]', '[b]Linux[/b]', '[code]' + linux + '[/code]',
             '3. Press Play and select the default launch mode. Choose Set up and join to review the optimizer downloads.',
-            'Use Settings to adjust memory. Sign in inside the game. Normal game runs the original Steam command.',
+            '4. On 42.23.0, switch to Project Zomboid. Leave Server Password blank. Enter your YIA username and game password even if the fields are empty. Press Connect.',
+            'If Server Invite fails, use Back or reopen through Tuned menu. Choose Join, then Add Server. Enter Years in Autumn, IP 66.51.99.128 and port 16261. Leave Server Password blank and save.',
+            'Choose Add New Account under the server. Use your registered name and game password. Leave Use Steam Relay off. Save and press Connect.',
+            'Normal game runs the original Steam command.',
             '', '[b]To undo[/b] Restore or clear Launch Options before unsubscribing.',
             'If the game and Workshop item are in different Steam libraries, use the portable download.',
         ]
