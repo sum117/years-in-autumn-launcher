@@ -307,13 +307,13 @@ We ran the 42.23.0 Lua connection functions in the game's Lua runtime with and w
 
 The VM restricts outbound game traffic. These checks cover setup and menu logic only. They cannot establish why a particular player's lookup failed, whether Steam's Play button opened the window, or whether a Windows client joined the world.
 
-### Dedicated server sign-in in the 0.2.3 candidate
+### Dedicated server sign-in in 0.2.3
 
 The tuned 42.23.0 launcher selects this path only for **Join YIA** with the loading fixes enabled. It checks the original invite script and handles the first matching startup invite. YIA is a dedicated server, so the game can show the login form without waiting for Steam to identify the host type. Saved accounts go through the game’s account picker. The launcher never copies a stored password into the form. Players still confirm the connection in the game.
 
 We ran an isolated Linux client with a simulated Steam invite and a failing details query. The fresh profile showed the correct address. A saved test account opened the picker, then the password prompt when we clicked **Connect** with password saving disabled. Cancel returned to the server list. Neither route requested invite details. We did not test Steam authentication or a live server join.
 
-To repeat the routing checks, run the build tests first. Set `CLIENT` to the generated 42.23.0 candidate directory. Run from the source checkout with Java 25. The game’s Lua runtime reads `stdlib.lua` from the working directory. The test uses simulated screens.
+To repeat the routing checks, run the build tests first. Set `CLIENT` to the generated 42.23.0 client directory. Run from the source checkout with Java 25. The game’s Lua runtime reads `stdlib.lua` from the working directory. The test uses simulated screens.
 
 ```bash
 TESTS="$PWD/build/tests"

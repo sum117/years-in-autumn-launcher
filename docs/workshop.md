@@ -1,6 +1,6 @@
 # Steam Workshop launcher
 
-**Published:** [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64 (launcher `0.2.2`, Steam manifest `6128460583434417560`). The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
+**Steam Workshop** · [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64. The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
 
 1. [Register in Discord](https://discord.gg/hCEdeJwNzq) if you're new. Subscribe to the [launcher](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) and the [YIA collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868). Wait for Steam to finish downloading.
 2. Run Project Zomboid 42.23.0 normally once. Leave `YIALauncher` and the server pack off in **Mods**. Close the game and keep Steam signed in. Allow 11 GB free on the drive with your user profile (usually C: on Windows).
@@ -23,9 +23,11 @@ The launch option runs Java code from the item with your user account. Steam can
 
 ## Joining on Build 42.23.0
 
+**Updating from 0.2.2?** Keep the same subscription and Launch Options. Close the game and let Steam finish downloading. The first launch with 0.2.3 may ask to build a new tuned copy. Your YIA player folder stays in place. Allow 11 GB free for the new copy.
+
 Leave **Game memory** on **Auto** to start. Choose **Set up and join** and review the download prompt. On later visits choose **Join YIA**. When the launcher says **Continue in the game**, switch to Project Zomboid (Alt+Tab on Windows).
 
-* **Connect to Years in Autumn** in the 0.2.3 candidate lets you choose an account saved in the tuned profile. Select it and press **Connect**. With the YIA loading fixes on, new profiles go directly to the sign-in screen.
+* **Connect to Years in Autumn** in 0.2.3 lets you choose an account saved in the tuned profile. Select it and press **Connect**. With the YIA loading fixes on, new profiles go directly to the sign-in screen.
 * **Server Invite** → **Contacting server...** means the game is asking Steam for server details. Wait for the sign-in screen.
 * **You are about to connect to** is the normal sign-in screen. Check `66.51.99.128:16261`. Leave **Server Password** blank. Enter your registered YIA name under **Account Username** and your existing game password under **Account Password**. Leave **Use Steam Relay** off and press **Connect**. Only first-time players choose a new game password. Never enter your Steam password.
 * **Blank fields or missing favourites** can happen even if you played before. YIA has a separate player folder and Build 42.23.0 can miss saved details on this screen. Use your existing account. You don't need to register again.
