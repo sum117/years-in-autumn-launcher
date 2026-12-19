@@ -127,10 +127,10 @@ final class Install {
                 next = copied + 4_000_000;
             }
         }
-        Path appId = target.resolve("steam_appid.txt");
-        if (Files.exists(appId)) require("108600".equals(Files.readString(appId).strip()), "Wrong Steam application.");
-        else Files.writeString(appId, "108600\n", StandardOpenOption.CREATE_NEW);
-        GameFiles.verify(target, windows, "Repair the YIA client.");
+        // The verified game JAR identifies the build. Keep Steam's local marker out of the copy.
+        Files.writeString(target.resolve(GameFiles.APP_ID_FILE), GameFiles.APP_ID + "\n",
+                StandardCharsets.US_ASCII, StandardOpenOption.CREATE_NEW);
+        GameFiles.verifyClient(target, windows);
     }
 
     void run(List<String> cmd, Path cwd, String step) throws IOException, InterruptedException {

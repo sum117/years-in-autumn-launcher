@@ -1,6 +1,7 @@
 package yia.launch;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,6 +14,9 @@ import static yia.launch.Fileset.require;
 final class GameFiles {
     private GameFiles() {}
 
+    static final String APP_ID_FILE = "steam_appid.txt";
+    static final String APP_ID = "108600";
+
     // Windows ships its DLLs next to ProjectZomboid64.exe. Never glob that folder:
     // it can contain optional mod loaders, overlays and unrelated DLLs.
     private static final List<String> WINDOWS = List.of(
@@ -23,7 +27,7 @@ final class GameFiles {
             "bink2w64.dll", "bink64.dll", "imgui-java64.dll", "jnidispatch.dll", "ZNetNoSteam64.dll");
 
     static List<String> inputs(boolean windows) {
-        var files = new ArrayList<>(List.of("media", Profile.GAME_JAR, "stdlib.lua", "stdlib.lbc", "steam_appid.txt"));
+        var files = new ArrayList<>(List.of("media", Profile.GAME_JAR, "stdlib.lua", "stdlib.lbc"));
         if (windows) {
             files.addAll(WINDOWS);
             files.addAll(ADDITIONAL);
@@ -42,6 +46,14 @@ final class GameFiles {
             require(Files.isDirectory(game.resolve("natives"), NOFOLLOW_LINKS),
                     "Missing Linux natives folder. " + recovery);
         }
+    }
+
+    static void verifyClient(Path game, boolean windows) throws IOException {
+        verify(game, windows, "Repair the YIA client.");
+        Path id = game.resolve(APP_ID_FILE);
+        require(Files.isRegularFile(id, NOFOLLOW_LINKS) && Files.size(id) <= 64
+                        && APP_ID.equals(new String(Files.readAllBytes(id), StandardCharsets.US_ASCII).strip()),
+                "Invalid Steam ID in the YIA copy. Choose Settings > Repair.");
     }
 
     private static void required(Path game, String name, String recovery) throws IOException {

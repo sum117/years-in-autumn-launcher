@@ -14,7 +14,7 @@ from package import DATE, MANIFEST, ROOT, VERSION, check_jar, require
 MOD = 'YIALauncher'
 BASE = 'Contents/mods/' + MOD + '/'
 # Same extracted JAR in both reviewed portable downloads. Update with the release.
-RELEASE = {'0.2.3': '2dcc8f5f12e5b88d3f33c06a138b8d5e2bd49c7fc8455263884cfa93660ab280'}
+RELEASE = {'0.2.4': '522102429e0c11d91af9a2c9b6fb4061e8c877cd9c71382e26d7a5df6abffc3e'}
 SOURCE = 'https://github.com/sum117/years-in-autumn-launcher'
 
 
@@ -40,6 +40,7 @@ def description(item):
     if item:
         windows, linux = options(item)
         lines += [
+            '', 'If setup showed "Wrong Steam application.", close YIA and the game, let Steam update this item, then retry Set up and join. Keep your Launch Options and leave the Steam files alone.',
             '', '[b]Set up once[/b]',
             '1. Subscribe to this item and the YIA collection. Wait for downloads. Run the regular game once and close it.',
             'Leave the server pack off in Mods. The game loads it when joining.',

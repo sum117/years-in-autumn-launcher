@@ -4,11 +4,11 @@ A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Pr
 
 **Sign-in on 42.23.0** · With YIA loading fixes on, **Join YIA** goes straight to Project Zomboid’s sign-in screen. If the tuned profile already has an account for YIA, pick it and press **Connect**. For a fresh profile, enter your game credentials and leave **Server Password** blank. Steam still handles authentication.
 
-**Preview 0.2.3** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
+**Preview 0.2.4** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
 
-[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.3/YIA-0.2.3-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.3/YIA-0.2.3-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.3/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
+[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/YIA-0.2.4-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/YIA-0.2.4-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
 
-**Windows setup** — Preview 0.2.1 can report missing game files on a complete Windows installation. The fix recognizes the game DLLs next to `ProjectZomboid64.exe`. Leave the files where Steam installed them. If you have an older generated copy, use **Repair** in Settings. Setup and verification passed in a Windows 11 test environment with a partial game installation. Steam Play and Windows gameplay still need testing. [Sign-in and manual join instructions](docs/workshop.md#joining-on-build-42230).
+**“Wrong Steam application.” during setup** · Close the game and launcher. Let Steam finish updating the [Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887), or extract the entire 0.2.4 portable archive into a fresh folder. Choose **Set up and join** again. Leave `steam_appid.txt` in your Steam installation alone. If YIA reports an invalid Steam ID in the separate copy, choose **Settings → Repair**. [Sign-in and manual join instructions](docs/workshop.md#joining-on-build-42230).
 
 **Security** — Windows builds are unsigned. A player reported a Trapmine detection on the 0.2.1 executable. The file hash matches the published build. The detection is unresolved. Keep protection enabled and use regular Steam if a file is flagged. See [verification notes](docs/verification.md#windows-installer).
 
@@ -142,7 +142,7 @@ The first 42.23.0 launch carries over your RAM slider choice. Select your FPS an
 
 ### If loading is slow
 
-**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.3/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.3/diagnostics/README.md) and review the output before sharing.
+**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.4/diagnostics/README.md) and review the output before sharing.
 
 While the game loads, the launcher shows elapsed time from the launch request. After five seconds without a new progress update it also shows how long ago it saw one. A long gap can mean the game is still working, waiting for input or waiting on Steam. Check the game window for prompts.
 
@@ -210,7 +210,7 @@ python3 scripts/build.py --test
 python3 scripts/package.py --offline
 ```
 
-Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.3-windows-x64.zip -Algorithm SHA256` with the Windows entry.
+Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.4-windows-x64.zip -Algorithm SHA256` with the Windows entry.
 
 Join Tools 3 is included in the release checksums. To build just the ZIP and checksum with Python, run `python3 scripts/package.py --diagnostics-only`. This step works offline.
 

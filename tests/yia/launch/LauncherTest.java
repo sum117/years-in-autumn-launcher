@@ -166,6 +166,25 @@ public final class LauncherTest {
         assert Files.readString(target.resolve("stdlib.lua")).equals("stdlib.lua");
         assert Files.readString(target.resolve("steam_appid.txt")).strip().equals("108600");
         assert !Files.exists(steam.resolve("steam_appid.txt"));
+        Path sourceId = steam.resolve("steam_appid.txt");
+        for (String id : List.of("\ufeff108600\r\n", "108600\0", "108600\r\n", "", "380870")) {
+            Files.writeString(sourceId, id);
+            Path copy = Files.createTempDirectory(root, "App ID ");
+            install.copyStock(copy,true);
+            assert Files.readString(copy.resolve("steam_appid.txt")).equals("108600\n");
+            assert Files.readString(sourceId).equals(id);
+        }
+        Path idFile = target.resolve("steam_appid.txt");
+        Files.writeString(idFile, "108600\r\n");
+        GameFiles.verifyClient(target,true);
+        Files.writeString(idFile, "380870");
+        rejected(() -> GameFiles.verifyClient(target,true));
+        Files.delete(idFile);
+        rejected(() -> GameFiles.verifyClient(target,true));
+        Path occupied = Files.createTempDirectory(root, "Occupied ");
+        Files.writeString(occupied.resolve("steam_appid.txt"), "keep");
+        rejected(() -> install.copyStock(occupied,true));
+        assert Files.readString(occupied.resolve("steam_appid.txt")).equals("keep");
         Path missing = steam.resolve("PZPathFind64.dll");
         Files.delete(missing);
         Path empty = Files.createDirectory(root.resolve("Incomplete game"));
@@ -184,6 +203,8 @@ public final class LauncherTest {
         Files.writeString(steam.resolve("natives/libPZPathFind64.so"),"linux");
         Path linux = Files.createDirectory(root.resolve("Linux copy"));
         install.copyStock(linux,false);
+        assert Files.readString(linux.resolve("steam_appid.txt")).equals("108600\n");
+        assert Files.readString(sourceId).equals("380870");
         assert Files.readString(linux.resolve("natives/libPZPathFind64.so")).equals("linux");
         for (String name : libraries) assert !Files.exists(linux.resolve(name));
         Files.delete(linux.resolve("stdlib.lua"));

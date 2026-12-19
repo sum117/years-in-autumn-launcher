@@ -18,6 +18,10 @@ and Workshop items. The client, server and mods must be compatible.
    On later visits select Join YIA. Use your registered name in the game.
    Project Zomboid handles the login and server checks.
 
+If an older version said "Wrong Steam application.", close the game and
+launcher. Extract all of 0.2.4 into a fresh folder and retry setup.
+Leave the files in your Steam installation alone.
+
 On 42.23.0, choose your account if the game shows a list and press
 Connect. "You are about to connect to" is the game login.
 Leave Server Password blank. Enter your registered YIA username and

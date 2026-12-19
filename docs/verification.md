@@ -297,6 +297,14 @@ Build 42.23.0 on Windows places its native libraries next to `ProjectZomboid64.e
 
 The corrected copy step reproduced the 17 files exactly and excluded unrelated DLLs, logs, configuration, the original game executable and ZombieBuddy files. The test uses placeholder libraries. It cannot demonstrate loading them, Steam authentication, or gameplay on Windows. The game JAR hash, optimizer inputs, agent order and server checksum policy are unchanged.
 
+### Windows 11 setup regression in 0.2.4
+
+On Windows 11 x64, the published 0.2.3 launcher stopped with **Wrong Steam application.** when the test installation's `steam_appid.txt` contained a UTF-8 byte order mark before the correct ID. The screenshot alone cannot establish the contents on a player's PC. Ordinary Windows line endings worked in the old check.
+
+With the same input, 0.2.4 completed offline setup and a separate verification. Both runs matched all 2,018 reference files and passed all four agent and settings checks. The original file kept its SHA-256. The generated client received a new plain-text app ID of `108600`. We used the 42.23.0 Windows dedicated server's Java runtime, matching game JAR, client scripts and shaders, cached optimizer packages, and placeholders for four client-only libraries. This checks the installer. Windows gameplay and Steam sign-in remain unverified.
+
+The copy tests cover missing, empty, differently encoded, NUL-padded and mismatched source IDs. The launcher still checks the supported game JAR and required libraries. Verification checks the ID in the generated client and directs players to **Repair** if it is damaged. A Linux installation test also verified compatibility with a previous copy using Windows line endings.
+
 ### Windows 11 setup and sign-in checks for 0.2.2
 
 We ran the published Workshop JARs in a Windows 11 x64 VM with the 42.23.0 Windows dedicated server's Java 25 runtime and matching game JAR, client Lua and shaders, and a partial native library set. The game executable and four client-only DLLs were file placeholders. The documented command reached YIA with a simulated Steam app ID and default command in a library path containing spaces. The VM session had no desktop access, so Swing could not open a window.
