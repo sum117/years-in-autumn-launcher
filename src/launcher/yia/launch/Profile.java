@@ -106,6 +106,7 @@ public final class Profile {
         var result = command(steam, data.resolve("home"), unlimited,build);
         heap.apply(result);
         if (fast) result.add("-Dyia.fastJoin=true");
+        if (connect && fast && build == GameBuild.CURRENT) result.add("-Dyia.joinServer=" + SERVER);
         result.addAll(List.of("-cp", "." + File.pathSeparator + GAME_JAR, MAIN, "-cachedir=" + data.resolve("player")));
         if (connect) result.addAll(List.of("+connect", SERVER));
         return result;

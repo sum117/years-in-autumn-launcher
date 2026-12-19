@@ -253,6 +253,7 @@ public final class LauncherTest {
             var join = Profile.game(steam,home,uncapped,true,true);
             assert join.subList(join.size()-2, join.size()).equals(List.of("+connect","66.51.99.128:16261"));
             assert join.contains("-Dyia.fastJoin=true");
+            assert join.stream().noneMatch(v -> v.startsWith("-Dyia.joinServer="));
             assert join.stream().noneMatch(s -> s.toLowerCase(Locale.ROOT).contains("password"));
             assert !Profile.process(menu,steam,home).environment().containsKey("_JAVA_OPTIONS");
         }
@@ -361,6 +362,9 @@ public final class LauncherTest {
                         "-javaagent:.mdc-patches/MinidoracatClientPatches.jar=modules=core,client-fixes-standard",
                         "-javaagent:bridge.jar=b42230","-javaagent:pzopt/agent/pzopt-agent.jar"));
                 assert cmd.contains("-Dyia.fastJoin=true")==fast;
+                assert cmd.contains("-Dyia.joinServer="+Profile.SERVER)==fast;
+                var menu=Profile.game(game,tuned.profile,cap,false,fast,new GameMemory(6144,false),update);
+                assert menu.stream().noneMatch(v -> v.startsWith("-Dyia.joinServer="));
                 assert cmd.contains("-Dpzopt.uncappedFps="+(cap ? "true" : "auto"));
                 assert cmd.containsAll(List.of("-Dpzopt.luaChecksumExempt=false","-Dpzopt.luaZombieWriters=full",
                         "-Duser.home="+tuned.profile.resolve("home"),"-cachedir="+tuned.profile.resolve("player")));
@@ -397,7 +401,7 @@ public final class LauncherTest {
                         "-Duser.home="+space.resolve("home"),"-cachedir="+space.resolve("player")));
                 assert cmd.stream().filter(v->v.startsWith("-Xmx")).count()==1 && cmd.contains("-XX:+UseG1GC");
                 assert cmd.stream().noneMatch(v->v.contains("javaagent") || v.contains("pzopt")
-                        || v.contains("bridge.jar") || v.contains("fastJoin") || v.equals("-nosteam"));
+                        || v.contains("bridge.jar") || v.contains("fastJoin") || v.contains("yia.joinServer") || v.equals("-nosteam"));
                 int cp=cmd.indexOf("-cp");
                 assert cp>0 && cmd.get(cp+1).equals(Profile.GAME_JAR) && cmd.get(cp+2).equals(Profile.MAIN);
                 assert cmd.contains("+connect")==connect && cmd.contains(Profile.SERVER)==connect;

@@ -2,6 +2,8 @@
 
 A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
 
+**0.2.3 candidate** · With YIA loading fixes on, **Join YIA** goes straight to Project Zomboid’s sign-in screen on 42.23.0. If the tuned profile already has an account for YIA, pick it and press **Connect**. For a fresh profile, enter your game credentials and leave **Server Password** blank. Steam still handles authentication. The downloads below are the published 0.2.2 release.
+
 **Preview 0.2.2** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
 
 [Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-0.2.2-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/YIA-0.2.2-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.2/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
@@ -178,7 +180,7 @@ A network shutdown occurs on normal exits too. If you disconnected unexpectedly,
 
 * **Missing game** — Select Steam's game folder, including its bundled runtime. A folder picker on Linux uses Zenity or KDialog if available. You can always specify `--game`.
 * **Linux permissions** — Extract on a filesystem that permits execution. Use `chmod +x YIA` if the executable bit was lost.
-* **Steam server query fails** — Check server status, then use **Tuned menu → Join → Add Server**. Enter IP `66.51.99.128`, port `16261` and leave **Server Password** blank. [Add your existing YIA account and connect](docs/workshop.md#join-manually).
+* **Steam server query fails** — Check server status, then use **Tuned menu → Multiplayer → Add Server**. Enter IP `66.51.99.128`, port `16261` and leave **Server Password** blank. [Add your existing YIA account and connect](docs/workshop.md#join-manually).
 * **Startup error** — Check the `console.txt` in the [active player folder](#profiles-updates-and-rollback) or the verification error file named by the launcher. Remove usernames, account IDs, network details and paths before sharing an excerpt. Keep generated game files and logs private.
 
 ## Validation and limits

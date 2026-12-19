@@ -25,6 +25,7 @@ The launch option runs Java code from the item with your user account. Steam can
 
 Leave **Game memory** on **Auto** to start. Choose **Set up and join** and review the download prompt. On later visits choose **Join YIA**. When the launcher says **Continue in the game**, switch to Project Zomboid (Alt+Tab on Windows).
 
+* **Connect to Years in Autumn** in the 0.2.3 candidate lets you choose an account saved in the tuned profile. Select it and press **Connect**. With the YIA loading fixes on, new profiles go directly to the sign-in screen.
 * **Server Invite** → **Contacting server...** means the game is asking Steam for server details. Wait for the sign-in screen.
 * **You are about to connect to** is the normal sign-in screen. Check `66.51.99.128:16261`. Leave **Server Password** blank. Enter your registered YIA name under **Account Username** and your existing game password under **Account Password**. Leave **Use Steam Relay** off and press **Connect**. Only first-time players choose a new game password. Never enter your Steam password.
 * **Blank fields or missing favourites** can happen even if you played before. YIA has a separate player folder and Build 42.23.0 can miss saved details on this screen. Use your existing account. You don't need to register again.
@@ -33,7 +34,7 @@ Leave **Game memory** on **Auto** to start. Choose **Set up and join** and revie
 
 If you see **The server failed to respond**, **steamRequestServerDetails() returned false**, or never reach sign-in, check that Steam is online and the server is up. Use **Back** when available. Otherwise close the game and choose **Tuned menu** in YIA. This keeps the optimizers and skips the automatic invite. You can also use **Tuned menu** on the first launch and accept the same setup prompt.
 
-1. In Project Zomboid choose **Join**. If your server and account are listed, select **Connect** beside the account.
+1. In Project Zomboid choose **Multiplayer** (or **Join**). If your server and account are listed, select **Connect** beside the account.
 2. Otherwise choose **Add Server**. Name it **Years in Autumn**. Enter IP `66.51.99.128` and port `16261` in separate fields. Leave **Server Password** blank and choose **Save**.
 3. Under that server choose **Add New Account**. Enter your registered YIA username and game password. Leave **Use Steam Relay** off. Choose **Save** and then **Connect**. This adds a local entry for your existing account.
 

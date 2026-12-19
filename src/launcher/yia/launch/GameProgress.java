@@ -437,7 +437,7 @@ final class GameProgress {
             case "STATE: exit zombie.gameStates.TermsOfServiceState" -> {
                 if (!menuReached) mark("Menu reached");
                 menuReached=true;
-                milestone(joining ? "Continue in the game" : "Main menu", joining ? "Sign in to YIA there" : "Choose a game");
+                milestone(joining ? "Continue in the game" : "Main menu", joining ? "Use your YIA account. Leave Server Password blank." : "Choose a game");
             }
             case "ConnectToServerState: Start" -> {
                 // Direct joins can reach setup without a UDPConnecting line. Count the

@@ -14,7 +14,7 @@ from package import DATE, MANIFEST, ROOT, VERSION, check_jar, require
 MOD = 'YIALauncher'
 BASE = 'Contents/mods/' + MOD + '/'
 # Same extracted JAR in both reviewed portable downloads. Update with the release.
-RELEASE = {'0.2.2': 'a301a45139b83faaac7dc6596327551373ca2d7e91b5c4abfdfb47c1ca1de5a1'}
+RELEASE = {'0.2.3': '2dcc8f5f12e5b88d3f33c06a138b8d5e2bd49c7fc8455263884cfa93660ab280'}
 SOURCE = 'https://github.com/sum117/years-in-autumn-launcher'
 
 
@@ -48,8 +48,8 @@ def description(item):
             '', '[b]Windows preview[/b] (native Steam test pending, adjust C:\\Windows if needed)',
             '[code]' + windows + '[/code]', '[b]Linux[/b]', '[code]' + linux + '[/code]',
             '3. Press Play and select the default launch mode. Choose Set up and join to review the optimizer downloads.',
-            '4. On 42.23.0, switch to Project Zomboid. Leave Server Password blank. Enter your YIA username and game password even if the fields are empty. Press Connect.',
-            'If Server Invite fails, use Back or reopen through Tuned menu. Choose Join, then Add Server. Enter Years in Autumn, IP 66.51.99.128 and port 16261. Leave Server Password blank and save.',
+            '4. On 42.23.0, switch to Project Zomboid. If you see your saved account, select it and press Connect. Otherwise leave Server Password blank. Enter your YIA username and game password even if the fields are empty. Press Connect.',
+            'If Server Invite fails, use Back or reopen through Tuned menu. Choose Multiplayer, then Add Server. Enter Years in Autumn, IP 66.51.99.128 and port 16261. Leave Server Password blank and save.',
             'Choose Add New Account under the server. Use your registered name and game password. Leave Use Steam Relay off. Save and press Connect.',
             'Normal game runs the original Steam command.',
             '', '[b]To undo[/b] Restore or clear Launch Options before unsubscribing.',

@@ -484,6 +484,8 @@ public final class FastJoin {
                 var hook=new InsnList();
                 hook.add(new VarInsnNode(ALOAD,2));
                 hook.add(new MethodInsnNode(INVOKESTATIC,"yia/ViewpointEvents","loaded","(Ljava/lang/String;)V",false));
+                hook.add(new VarInsnNode(ALOAD,0)); // resolved path, including any mod override
+                hook.add(new MethodInsnNode(INVOKESTATIC,"yia/JoinServer","loaded","(Ljava/lang/String;)V",false));
                 m.instructions.insert(n,hook);
                 sites++;
             }
