@@ -47,6 +47,7 @@ public final class LauncherTest {
             reportQueue();
             statistics(root);
             preferences(root);
+            controls(root.resolve("controls"));
             memory(root);
             buddy(root);
             var theme = new Theme();
@@ -920,6 +921,48 @@ public final class LauncherTest {
             assert args.contains("-Dpzopt.gcPreTouch="+heap.fixed());
             assert args.contains("-Dpzopt.luaChecksumExempt=false");
         }
+    }
+
+    private static void controls(Path root) throws Exception {
+        Path source = Files.createDirectories(root.resolve("Zomboid/Lua"));
+        Path keys = Files.writeString(source.resolve("keysB42.ini"), "VERSION=2\r\nForward=key:17\r\n");
+        Path tabs = Files.writeString(source.resolve("layout.ini"), "[1920x1080]\ncharinfowindow current=health\n");
+        Path windows = Files.writeString(source.resolve("entityLayout.ini"), "player:0\nwindowKey:HandcraftWindow\n");
+        Files.writeString(source.resolve("ModOptions.ini"), "private");
+        Files.writeString(source.resolve("other.lua"), "return 1");
+        for (var build : List.of(GameBuild.CURRENT, GameBuild.STEAM)) {
+            Path profile = build.profile(root);
+            Path target = profile.resolve("player/Lua");
+            Profile.preferences(profile, root, build.tuned());
+            try (var files = Files.list(target)) {
+                assert files.count() == 3;
+            }
+            for (Path file : List.of(keys, tabs, windows)) {
+                assert Files.mismatch(file, target.resolve(file.getFileName())) == -1;
+            }
+            Files.writeString(target.resolve("keysB42.ini"), "my bindings");
+            Files.delete(target.resolve("layout.ini"));
+            Profile.preferences(profile, root, build.tuned());
+            assert Files.readString(target.resolve("keysB42.ini")).equals("my bindings");
+            assert !Files.exists(target.resolve("layout.ini"));
+            assert Files.readString(keys).contains("key:17");
+        }
+        Path existing = root.resolve("existing");
+        Files.createDirectories(existing.resolve("player"));
+        Profile.preferences(existing, root);
+        assert Files.notExists(existing.resolve("player/Lua"));
+
+        Files.write(keys, new byte[1_048_576]);
+        Files.writeString(tabs, "");
+        if (!Profile.WINDOWS) {
+            Files.delete(windows);
+            Files.createSymbolicLink(windows, source.resolve("ModOptions.ini"));
+        }
+        Path invalid = root.resolve("invalid");
+        Profile.preferences(invalid, root);
+        assert Files.notExists(invalid.resolve("player/Lua/keysB42.ini"));
+        assert Files.notExists(invalid.resolve("player/Lua/layout.ini"));
+        if (!Profile.WINDOWS) assert Files.notExists(invalid.resolve("player/Lua/entityLayout.ini"));
     }
 
     private static void preferences(Path root) throws Exception {

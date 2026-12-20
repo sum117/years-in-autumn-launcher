@@ -2,7 +2,7 @@
 
 A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Project Zomboid server. **Join YIA** opens the game's sign-in screen for `66.51.99.128:16261`. **Tuned menu** opens the same client without connecting. **Normal game** starts your regular Steam installation.
 
-**Sign-in on 42.23.0** · With YIA loading fixes on, **Join YIA** goes straight to Project Zomboid’s sign-in screen. If the tuned profile already has an account for YIA, pick it and press **Connect**. For a fresh profile, enter your game credentials and leave **Server Password** blank. Steam still handles authentication.
+**Sign-in on 42.23.0** · With YIA loading fixes on, **Join YIA** goes straight to Project Zomboid’s sign-in screen. If the tuned profile already has an account for YIA, pick it and press **Connect**. For a fresh profile, enter your game credentials and leave **Server Password** blank. Steam still handles authentication. [Save the account in the tuned game](docs/workshop.md#save-your-login) to reuse it next time.
 
 **Preview 0.2.4** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
 
@@ -132,7 +132,7 @@ Use **Settings → Open folder** to find the data folder. Back up the player fol
 | 42.23.0 Steam files | `steam-42.23/player` |
 | 42.22.2 tuned | `player` |
 
-The first 42.23.0 launch carries over your RAM slider choice. Select your FPS and ZombieBuddy preferences again for this version. Switching to Steam files keeps the tuned preferences for your return. Each player folder starts with its own mod selection and can copy compatible game options on first use. Steam shares Workshop content. Normal game keeps its usual profile.
+The first 42.23.0 launch carries over your RAM slider choice. Select your FPS and ZombieBuddy preferences again for this version. Switching to Steam files keeps the tuned preferences for your return. Each player folder starts with its own mod selection and can copy compatible game options on first use. Steam shares Workshop content. Normal game keeps its usual profile. [Restore keybinds and window layouts](docs/workshop.md#bring-over-keybinds-and-windows) if they are missing from an existing profile.
 
 * **Workshop update** — Let Steam finish, then rejoin. Follow any update prompts inside the game. If the server is still on a different revision, check Discord before trying again.
 * **Launcher update** — Close the game and launcher. Keep your current release, then extract the new release into a new folder. Start the new executable and approve setup if its build inputs changed. Each recipe has its own client directory. A new build becomes active after verification succeeds.

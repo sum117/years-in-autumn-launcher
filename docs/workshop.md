@@ -32,6 +32,10 @@ Leave **Game memory** on **Auto** to start. Choose **Set up and join** and revie
 * **You are about to connect to** is the normal sign-in screen. Check `66.51.99.128:16261`. Leave **Server Password** blank. Enter your registered YIA name under **Account Username** and your existing game password under **Account Password**. Leave **Use Steam Relay** off and press **Connect**. Only first-time players choose a new game password. Never enter your Steam password.
 * **Blank fields or missing favourites** can happen even if you played before. YIA has a separate player folder and Build 42.23.0 can miss saved details on this screen. Use your existing account. You don't need to register again.
 
+### Save your login
+
+Open **Tuned menu → Multiplayer** once. Select Years in Autumn and edit your account, or add the server and account using the steps below. On a private PC, tick **Remember password** in the account editor, save and connect once. With YIA loading fixes enabled, next time choose **Join YIA**, pick your saved account and press **Connect**. Project Zomboid handles the password. The direct invite form is for a single connection.
+
 ### Join manually
 
 If you see **The server failed to respond**, **steamRequestServerDetails() returned false**, or never reach sign-in, check that Steam is online and the server is up. Use **Back** when available. Otherwise close the game and choose **Tuned menu** in YIA. This keeps the optimizers and skips the automatic invite. You can also use **Tuned menu** on the first launch and accept the same setup prompt.
@@ -41,6 +45,18 @@ If you see **The server failed to respond**, **steamRequestServerDetails() retur
 3. Under that server choose **Add New Account**. Enter your registered YIA username and game password. Leave **Use Steam Relay** off. Choose **Save** and then **Connect**. This adds a local entry for your existing account.
 
 If manual join also fails, try **Normal game** and connect to the same server. Tell staff which step stopped, the exact message, time and time zone, and whether either route worked. Hide account details in screenshots. Keep passwords and raw logs private.
+
+### Bring over keybinds and windows
+
+The tuned game has its own settings. If you've already arranged your windows or changed keys there, you can keep those settings. To restore any of your regular game settings, close the game first and back up the [active player folder](../README.md#profiles-updates-and-rollback).
+
+In **Settings → Open folder**, open `profile-42.23/player/Lua` for the tuned game. Copy only the files you want from `%USERPROFILE%\Zomboid\Lua` on Windows or `~/Zomboid/Lua` on Linux. Replacing a file discards the corresponding changes in the tuned game.
+
+* `keysB42.ini` holds Build 42 keybinds.
+* `layout.ini` holds game window positions and tabs by resolution.
+* `entityLayout.ini` holds crafting window layouts.
+
+Individual mods may keep their own settings. Leave account data, saves and mod lists alone.
 
 ### If Play closes before YIA opens
 
