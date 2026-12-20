@@ -1,6 +1,6 @@
 # Steam Workshop launcher
 
-**Steam Workshop** · [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64. The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
+**Steam Workshop** · [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64 (launcher `0.2.4`, Steam manifest `2650912511400798384`). The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
 
 1. [Register in Discord](https://discord.gg/hCEdeJwNzq) if you're new. Subscribe to the [launcher](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) and the [YIA collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868). Wait for Steam to finish downloading.
 2. Run Project Zomboid 42.23.0 normally once. Leave `YIALauncher` and the server pack off in **Mods**. Close the game and keep Steam signed in. Allow 11 GB free on the drive with your user profile (usually C: on Windows).
