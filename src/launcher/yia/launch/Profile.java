@@ -127,6 +127,24 @@ public final class Profile {
         return builder;
     }
 
+    // A missing file in an existing profile can mean the player intentionally reset it.
+    private static void copyControls(Path source, Path target) throws IOException {
+        if (!Files.isDirectory(source, NOFOLLOW_LINKS)) return;
+        for (String name : List.of("keysB42.ini", "layout.ini", "entityLayout.ini")) {
+            Path file = source.resolve(name);
+            if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) continue;
+            byte[] bytes;
+            try (var input = Files.newInputStream(file, NOFOLLOW_LINKS)) {
+                bytes = input.readNBytes(1_048_576);
+            } catch (IOException unavailable) {
+                continue; // An unreadable optional preference must not prevent first launch.
+            }
+            if (bytes.length == 0 || bytes.length == 1_048_576) continue;
+            directory(target);
+            Files.write(target.resolve(name), bytes, StandardOpenOption.CREATE_NEW);
+        }
+    }
+
     static void preferences(Path data, Path original) throws IOException {
         preferences(data,original,true);
     }
@@ -134,8 +152,10 @@ public final class Profile {
     static void preferences(Path data, Path original, boolean tuned) throws IOException {
         directory(data.resolve("home"));
         Path dest = data.resolve("player");
+        boolean firstUse = Files.notExists(dest, NOFOLLOW_LINKS);
         directory(dest);
         Path old = original.resolve("Zomboid/options.ini");
+        if (firstUse) copyControls(old.resolveSibling("Lua"), dest.resolve("Lua"));
         Path options = dest.resolve("options.ini");
         if (Files.isRegularFile(old, NOFOLLOW_LINKS) && !Files.exists(options, NOFOLLOW_LINKS)
                 && Files.size(old) < 1_048_576) {

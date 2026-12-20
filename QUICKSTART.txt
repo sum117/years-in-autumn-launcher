@@ -27,11 +27,12 @@ Connect. "You are about to connect to" is the game login.
 Leave Server Password blank. Enter your registered YIA username and
 game password even if you saved them before. Leave Use Steam Relay off.
 
-If Server Invite fails, use Back or restart through Tuned menu.
+To save your login or if Server Invite fails, open Tuned menu.
 Choose Multiplayer. Connect beside your saved account or choose Add Server.
 Enter Years in Autumn, IP 66.51.99.128 and port 16261. Leave Server
 Password blank and save. Under Add New Account enter your existing YIA
-name and game password. Save and press Connect.
+name and game password. On your own PC, tick Remember password in
+the account editor. Save and press Connect. Next time use Join YIA.
 
 Use Tuned menu to start the optimized client without connecting.
 Use Normal game for your usual Steam installation and saves.
