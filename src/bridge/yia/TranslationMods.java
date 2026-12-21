@@ -15,12 +15,15 @@ public final class TranslationMods {
         if (!translation || info==null) return translation;
         try {
             var required=(List<?>)info.getClass().getMethod("getRequire").invoke(info);
-            if (required==null || required.isEmpty()) return true;
+            if (required==null) return true;
+            // The game keeps blanks around names and an empty name for "require=".
+            var names=required.stream().map(v -> v.toString().trim()).filter(v -> !v.isEmpty()).toList();
+            if (names.isEmpty()) return true;
             var client=Class.forName("zombie.network.GameClient",true,info.getClass().getClassLoader());
             var server=(List<?>)client.getField("serverMods").get(client.getField("instance").get(null));
-            if (server.containsAll(required)) return true;
+            if (server.containsAll(names)) return true;
             System.out.println("[YIA] Left out "+info.getClass().getMethod("getId").invoke(info)
-                    +": it requires "+required+", which this server does not run");
+                    +": it requires "+names+", which this server does not run");
             return false;
         } catch (ReflectiveOperationException changed) {
             return true;

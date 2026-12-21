@@ -1,4 +1,5 @@
 import java.util.*;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.*;
 import static org.objectweb.asm.Opcodes.*;
 
@@ -72,8 +73,55 @@ public final class FileIndexTest {
         rejects(() -> FastJoin.translationMods(translationTest(false)));
     }
 
-    public static void main(String[] args) {
+    public static final class Info {
+        public List<String> require;
+        public String getId() { return "AddOn"; }
+        public List<String> getRequire() { return require; }
+    }
+
+    /** A loader with a stand-in game client, which must stay out of the test classpath. */
+    private static final class Game extends ClassLoader {
+        Game() { super(FileIndexTest.class.getClassLoader()); }
+        Class<?> add(String name, byte[] code) { return defineClass(name, code, 0, code.length); }
+    }
+
+    private static void requirements() throws Exception {
+        var client = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        client.visit(V17, ACC_PUBLIC, "zombie/network/GameClient", null, "java/lang/Object", null);
+        client.visitField(ACC_PUBLIC | ACC_STATIC, "instance", "Lzombie/network/GameClient;", null, null);
+        client.visitField(ACC_PUBLIC, "serverMods", "Ljava/util/ArrayList;", null, null);
+        var init = client.visitMethod(ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitVarInsn(ALOAD, 0);
+        init.visitMethodInsn(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        init.visitInsn(RETURN);
+        init.visitMaxs(0, 0);
+        var game = new Game();
+        var type = game.add("zombie.network.GameClient", client.toByteArray());
+        Object instance = type.getConstructor().newInstance();
+        type.getField("instance").set(null, instance);
+        type.getField("serverMods").set(instance, new ArrayList<>(List.of("Library", "Clothing")));
+        Class<?> details;
+        try (var code = FileIndexTest.class.getResourceAsStream("FileIndexTest$Info.class")) {
+            details = game.add("FileIndexTest$Info", code.readAllBytes());
+        }
+        Object info = details.getConstructor().newInstance();
+        var cases = new LinkedHashMap<List<String>, Boolean>();
+        cases.put(null, true);
+        cases.put(List.of(), true);
+        cases.put(List.of(""), true);
+        cases.put(List.of("Library", " Clothing"), true);
+        cases.put(List.of("ZombieBuddy"), false);
+        cases.put(List.of("Library", "ZombieBuddy"), false);
+        for (var entry : cases.entrySet()) {
+            details.getField("require").set(info, entry.getKey());
+            assert yia.TranslationMods.joins(true, info) == entry.getValue() : entry;
+            assert !yia.TranslationMods.joins(false, info);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
         translations();
+        requirements();
         ClassNode owner = fileSystem();
         FastJoin.fileIndex(owner);
         MethodNode index = owner.methods.get(1);
