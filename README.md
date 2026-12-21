@@ -71,6 +71,8 @@ We tested the camera and inventory with ZombieBuddy and Viewpoint alone. Enable 
 
 On 42.22.2, Viewpoint may spend several minutes compiling shaders on a first visit, even after Lua finishes. Look for **Viewpoint: getting ready** in the game. The separate player folder keeps the shader cache across launches.
 
+**“File doesn't exist on the server: media/lua/client/ZombieBuddy.lua”** · Two things cause this. Steam's file check fixes neither. (1) A guide told you to copy `ZombieBuddy.lua` into the game's own `media/lua` folder. Delete the copies in `client`, `shared` and `server`. (2) An enabled add-on has no `media` files of its own and requires ZombieBuddy. The game takes it for a translation and brings ZombieBuddy along to every server. With **Use YIA loading and display fixes** on, the tuned 42.23.0 client leaves such an add-on out. On regular Steam, turn off add-ons in **Mods** until you can join. The last line of the message shows which file the game used.
+
 In our 42.22.2 test of [Viewpoint - Interface](https://steamcommunity.com/sharedfiles/filedetails/?id=3812616893), the Java add-on reported version 0.10.1 even though its metadata listed 0.14.0. It disabled itself with Viewpoint 0.1.7. The launcher shows a notice if that happens. Check for matching Workshop versions or leave this optional Interface add-on off. Viewpoint and ZombieBuddy can run without it.
 
 The game and server decide which mods can run after joining. Client add-ons can affect loading, frame times and what is drawn. YIA does not automatically enable, approve or distribute them.

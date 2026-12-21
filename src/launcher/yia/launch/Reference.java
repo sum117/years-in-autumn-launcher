@@ -58,7 +58,8 @@ final class Reference {
                 "The generated runtime has changed. Repair the client before playing.");
         for (String name : List.of("media/lua", "media/ui/pzopt")) {
             require(reference.getProperty(name).equals(tree(game, name)),
-                    "Unexpected files under " + name + ". Verify your Steam installation, then repair the client.");
+                    "Unexpected files under " + name + ". Delete any file you or a mod guide added there (Steam's check " +
+                            "leaves them), verify your Steam installation, then repair the client.");
         }
         require(digest(game.resolve("bridge.jar")).equals(digest(resource("bridge.jar"))), "Launcher agent changed.");
         require(digest(game.resolve("media/ui/yia/autumn.png")).equals(digest(resource("art/autumn.png"))),

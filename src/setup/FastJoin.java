@@ -92,6 +92,27 @@ public final class FastJoin {
         lookup.instructions.insert(done, branch);
     }
 
+    // isTranslationMod keeps the mod's details in slot 2 up to every return. Ask there about what the mod requires.
+    static void translationMods(ClassNode owner) {
+        MethodNode test = owner.methods.stream().filter(m -> m.name.equals("isTranslationMod")
+                && m.desc.equals("(Ljava/lang/String;)Z")).findFirst().orElseThrow();
+        var returns = new ArrayList<AbstractInsnNode>();
+        boolean details = false;
+        for (var insn : test.instructions) {
+            if (insn.getOpcode() == IRETURN) returns.add(insn);
+            if (insn instanceof MethodInsnNode c && c.name.equals("getAvailableModDetails"))
+                details = next(insn) instanceof VarInsnNode v && v.getOpcode() == ASTORE && v.var == 2;
+        }
+        require(!returns.isEmpty() && details, "translation mod test");
+        for (var result : returns) {
+            var ask = new InsnList();
+            ask.add(new VarInsnNode(ALOAD, 2));
+            ask.add(new MethodInsnNode(INVOKESTATIC, "yia/TranslationMods", "joins", "(ZLjava/lang/Object;)Z", false));
+            test.instructions.insertBefore(result, ask);
+        }
+        test.maxStack = Math.max(test.maxStack, 2);
+    }
+
     private static final String RELOAD = "yia$reloadFiles";
     private static final String MOD_LIST = "(Ljava/lang/String;)V";
 
@@ -594,7 +615,10 @@ public final class FastJoin {
             }
             case FILES -> {
                 modFiles(owner);
-                if (current) fileIndex(owner);
+                if (current) {
+                    fileIndex(owner);
+                    translationMods(owner);
+                }
             }
             case PRECOMPILE, COMPILER -> parserInput(owner);
             case LUA -> {

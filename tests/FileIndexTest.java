@@ -46,7 +46,34 @@ public final class FileIndexTest {
         return names;
     }
 
+    private static ClassNode translationTest(boolean details) {
+        var owner = new ClassNode();
+        var test = new MethodNode(ACC_PRIVATE, "isTranslationMod", "(Ljava/lang/String;)Z", null, null);
+        test.visitVarInsn(ALOAD, 1);
+        test.visitMethodInsn(INVOKESTATIC, "zombie/gameStates/ChooseGameInfo", details ? "getAvailableModDetails" : "other",
+                "(Ljava/lang/String;)Ljava/lang/Object;", false);
+        test.visitVarInsn(ASTORE, 2);
+        for (int answer : List.of(ICONST_0, ICONST_1)) { test.visitInsn(answer); test.visitInsn(IRETURN); }
+        owner.methods.add(test);
+        return owner;
+    }
+
+    private static void translations() {
+        var owner = translationTest(true);
+        FastJoin.translationMods(owner);
+        int asked = 0;
+        for (var insn : owner.methods.get(0).instructions) {
+            if (insn.getOpcode() != IRETURN) continue;
+            assert insn.getPrevious() instanceof MethodInsnNode c && c.owner.equals("yia/TranslationMods") && c.name.equals("joins");
+            assert insn.getPrevious().getPrevious() instanceof VarInsnNode v && v.var == 2;
+            asked++;
+        }
+        assert asked == 2;
+        rejects(() -> FastJoin.translationMods(translationTest(false)));
+    }
+
     public static void main(String[] args) {
+        translations();
         ClassNode owner = fileSystem();
         FastJoin.fileIndex(owner);
         MethodNode index = owner.methods.get(1);
