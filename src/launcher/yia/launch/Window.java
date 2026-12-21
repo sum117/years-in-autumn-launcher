@@ -209,7 +209,9 @@ final class Window {
                 description.setText("YIA needs 6 GiB for Java. Check Settings before joining.");
             } else if (selected==GameBuild.CURRENT) {
                 title.setText(installed ? "Ready to play" : "Set up for 42.23");
-                description.setText(preferences.buddy() ? "ZombieBuddy on. Review new Java mods in the game." :
+                description.setText(preferences.buddy() ? (ZombieBuddy.enabled(selected.profile(launch.data())) ?
+                        "ZombieBuddy on. Review new Java mods in the game." :
+                        "ZombieBuddy is ticked. Now turn on Viewpoint in Tuned menu > Mods.") :
                         "Use a 42.23 server and matching mods. Standard fixes on.");
             } else if (!Main.recommended(Main.memory())) {
                 title.setText("Normal play recommended");
@@ -231,12 +233,7 @@ final class Window {
     }
 
     private void error(String message) {
-        var area=new JTextArea(message,0,44);
-        area.setWrapStyleWord(true);
-        area.setLineWrap(true);
-        area.setEditable(false);
-        area.setOpaque(false);
-        JOptionPane.showMessageDialog(frame,area,"Years in Autumn",JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(frame,message(message),"Years in Autumn",JOptionPane.ERROR_MESSAGE);
     }
 
     private void normal() {
@@ -268,12 +265,56 @@ final class Window {
             } catch (IOException e) { error(Main.explain(e)); }
         } else if (result==Settings.Action.VERIFY) start("verify");
         else if (result==Settings.Action.REPAIR) start("repair");
-        else if (result==Settings.Action.FOLDER) {
+        else if (result==Settings.Action.IMPORT) {
+            if (JOptionPane.showConfirmDialog(frame,"Copy your options, keys, window layout and mod settings from the normal "+
+                    "game?\nThey replace the ones in this YIA profile. YIA keeps the old ones in its data folder.\n"+
+                    "Mod lists, saves and logins are not copied. Your normal Zomboid folder is only read.",
+                    "Import settings",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION)
+                importSettings();
+        } else if (result==Settings.Action.FOLDER) {
             try {
                 directory(launch.data());
                 if (Profile.WINDOWS) Desktop.getDesktop().open(launch.data().toFile());
                 else new ProcessBuilder("xdg-open",launch.data().toString()).start();
             } catch (Exception e) {error(Main.explain(e));}
+        }
+    }
+
+    private static Path normalFolder() {
+        return PlayerSettings.normal(Path.of(System.getProperty("user.home")));
+    }
+
+    // The session lock keeps this away from a running YIA game, which rewrites its settings when it closes.
+    private boolean importSettings() {
+        try (var session=new Session(installer())) {
+            var result=PlayerSettings.copy(normalFolder(),session.install.profile);
+            title.setText(result.files()==0 ? "Nothing to import" : "Settings imported");
+            description.setText(result.files()==0 ? "Your settings already match the normal game, or it has none." :
+                    result.replaced()==null ? result.files()+" files copied from the normal game." :
+                    result.files()+" files copied. Old ones are in "+result.replaced().getFileName()+".");
+            return true;
+        } catch (IOException problem) {
+            error(Main.explain(problem));
+            return false;
+        }
+    }
+
+    /** Asks once per older YIA profile. False means the player closed the question or the copy failed. */
+    private boolean offerSettings(GameBuild selected) {
+        try {
+            Path profile=selected.profile(launch.data());
+            if (!PlayerSettings.offer(normalFolder(),profile)) return true;
+            int answer=JOptionPane.showOptionDialog(frame,"YIA keeps its own keys, options and mod settings, apart from the "+
+                    "normal game.\nCopy yours from the normal game now? This replaces the ones you set in YIA.\n"+
+                    "The old ones are kept. You can do this later under Settings > Import settings.",
+                    "Bring over your settings",JOptionPane.DEFAULT_OPTION,JOptionPane.QUESTION_MESSAGE,null,
+                    new Object[]{"Copy from normal game","Keep YIA settings"},"Keep YIA settings");
+            if (answer==0) return importSettings();
+            if (answer==1) PlayerSettings.answered(profile);
+            return answer==1;
+        } catch (IOException problem) {
+            error(Main.explain(problem));
+            return false;
         }
     }
 
@@ -318,6 +359,7 @@ final class Window {
                     warning+"Continue with "+heap.label()+" for Java?", "Check available memory",
                     JOptionPane.OK_CANCEL_OPTION,JOptionPane.WARNING_MESSAGE)!=JOptionPane.OK_OPTION) return;
         }
+        if ((mode.equals("join") || mode.equals("menu")) && !offerSettings(selected)) return;
         if (prepare) {
             String question = (launch.offline() ? "Use packages already in your YIA folder." :
                     "Download verified copies of PZ Optimization, MiniDoraCat and ASM\n"+

@@ -4,11 +4,23 @@ A community launcher for the [Years in Autumn](https://discord.gg/hCEdeJwNzq) Pr
 
 **Sign-in on 42.23.0** · With YIA loading fixes on, **Join YIA** goes straight to Project Zomboid’s sign-in screen. If the tuned profile already has an account for YIA, pick it and press **Connect**. For a fresh profile, enter your game credentials and leave **Server Password** blank. Steam still handles authentication. [Save the account in the tuned game](docs/workshop.md#save-your-login) to reuse it next time.
 
-**Preview 0.2.4** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
+**Preview 0.2.5** for Windows and Linux x64. Check that your game, server and Workshop mods support the same build before joining. Steam handles game updates. Please keep your game up to date.
 
-[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/YIA-0.2.4-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/YIA-0.2.4-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
+[Windows x64 ZIP](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.5/YIA-0.2.5-windows-x64.zip) · [Linux x64 tar.gz](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.5/YIA-0.2.5-linux-x64.tar.gz) · [SHA-256 checksums](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.5/SHA256SUMS) · [All releases](https://github.com/sum117/years-in-autumn-launcher/releases)
 
-**“Wrong Steam application.” during setup** · Close the game and launcher. Let Steam finish updating the [Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887), or extract the entire 0.2.4 portable archive into a fresh folder. Choose **Set up and join** again. Leave `steam_appid.txt` in your Steam installation alone. If YIA reports an invalid Steam ID in the separate copy, choose **Settings → Repair**. [Sign-in and manual join instructions](docs/workshop.md#joining-on-build-42230).
+**“Wrong Steam application.” during setup** · Close the game and launcher. Let Steam finish updating the [Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887), or extract the entire 0.2.5 portable archive into a fresh folder. Choose **Set up and join** again. Leave `steam_appid.txt` in your Steam installation alone. If YIA reports an invalid Steam ID in the separate copy, choose **Settings → Repair**. [Sign-in and manual join instructions](docs/workshop.md#joining-on-build-42230).
+
+**Updating from 0.2.4** · YIA asks to set up once more, because its tuned copy changed. Allow 11 GB free. Your YIA player folder stays. When the new copy works, you can delete the older folder under `clients` in **Settings → Open folder**.
+
+### Questions players ask
+
+**How do I use Viewpoint and its add-ons with YIA?** Subscribe to [ZombieBuddy](https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853), [Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) and your add-ons in the Workshop. In YIA open **Settings**, tick **Load installed ZombieBuddy** and **Save**. Then choose **Tuned menu → Mods**, turn on ZombieBuddy, Viewpoint and your add-ons, and apply. Close the game and choose **Join YIA**. [More detail](#optional-client-mods).
+
+**Do I still have to turn on ZombieBuddy in the game's Mods list?** Yes, once. The tick in YIA starts the loader. The Mods list tells it which mods to run. YIA has its own Mods list, so what you turned on in the normal game does not count here. “No active Java mods” means the tick is on and the list is still empty.
+
+**YIA lost my keys, options or extra belt slots.** They are still in the normal game. YIA uses a separate player folder. Choose **Settings → Import settings** to copy them. [What is copied](#bring-over-your-settings).
+
+**The normal game crashes while joining, or is back to 3 GB.** See [memory for the normal game](#memory-for-the-normal-game).
 
 **Security** — Windows builds are unsigned. A player reported a Trapmine detection on the 0.2.1 executable. The file hash matches the published build. The detection is unresolved. Keep protection enabled and use regular Steam if a file is flagged. See [verification notes](docs/verification.md#windows-installer).
 
@@ -40,7 +52,7 @@ The first tuned setup downloads about 39 MB on 42.23 or 37 MB on 42.22. Reserve 
 
 For a fresh **Join YIA**, leave the server collection off in **Mods** at the main menu. Keep the Workshop items installed and subscribed. The game loads the server list during connection. You can still enable the client mods and dependencies you use, provided they support the installed build.
 
-YIA uses a separate player folder. Setup copies compatible game options but leaves your Steam mod preset alone. After you close a game started with **Join YIA**, you may see **mods listed twice**. That means names from the startup preset matched more than half of the login entries on a completed join. The launcher leaves those choices to you.
+YIA uses a separate player folder. It [copies your settings](#bring-over-your-settings) but leaves your Steam mod preset alone. After you close a game started with **Join YIA**, you may see **mods listed twice**. That means names from the startup preset matched more than half of the login entries on a completed join. The launcher leaves those choices to you.
 
 If you already enabled the whole collection in YIA, open **Tuned menu → Mods** or **YIA menu → Mods** in Steam files mode. Use **SAVE** to keep a copy of your current preset, check it appears in the list, then choose **Disable all**. Re-enable your client mods and their dependencies, apply the changes and restart. Restore the saved preset whenever you need it.
 
@@ -52,7 +64,28 @@ Open **Settings** and move **Game memory** in half-GiB steps. Choose **Save** to
 
 For example, on a machine with 32 GiB of RAM you can choose **12 GiB**. The slider sets a Java heap limit. Higher limits leave less space for graphics, the operating system and other programs. Textures, Java’s native memory and mod caches can use additional RAM outside the heap. Zoom levels depend on your game and mod settings. [MiniDoraCat recommends 32 GB of system RAM for Standard](https://github.com/Minidoracat/MinidoracatJavaPatchFor42).
 
-![The memory slider set to 12 GiB, next to Auto and optional client settings](docs/settings.png)
+![Client settings with the memory slider, optional client mods, Import settings and Normal game memory](docs/settings.png)
+
+### Memory for the normal game
+
+YIA gives its own client the memory you chose on every launch. A game update cannot reset it. The normal Steam game is different. It reads its limit from `ProjectZomboid64.json`, and a game update or Steam's file check puts that file back to 3 GB. That is too little for this server.
+
+A line in Steam's Launch Options stays. Choose **Settings → Normal game memory** in YIA for a line that fits your PC, or use this one for 6 GiB.
+
+```text
+-Xmx6g --
+```
+
+In Steam, right-click **Project Zomboid → Properties → General → Launch Options**.
+
+* Box empty: paste the line.
+* Box has `%command%`, for example the YIA shortcut: paste the line right after `%command%`.
+* Box already has `--`: type only `-Xmx6g` just before those dashes.
+* Anything else: paste the line in front of it.
+
+The two dashes matter. Without them the game ignores the line. With two sets of dashes it does not start. To check the result, start the game and look near the top of `console.txt` in your Zomboid folder for `JVM (`. The number after `max` should be about 6144 Mb.
+
+We ran the 42.23 Linux game launcher to check this. On Windows we rely on the [Project Zomboid wiki](https://pzwiki.net/wiki/Startup_Parameters), which gives the same form for `ProjectZomboid64.exe`. YIA never writes to your Steam folder.
 
 ### Optional client mods
 
@@ -66,7 +99,7 @@ We tested the camera and inventory with ZombieBuddy and Viewpoint alone. Enable 
 
 1. Subscribe to [ZombieBuddy](https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853) and any compatible add-ons through Steam. Let downloads finish.
 2. Open **Settings**, enable **Load installed ZombieBuddy 2.3.4** and select **Save**. The launcher checks the installed JAR against its pinned digest and starts it last, after the agents for your build. Leave this off if you do not use Java mods.
-3. Choose **Tuned menu**, open **Mods**, and enable ZombieBuddy, a compatible [Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) build if available, and any required dependencies. Apply the selection and restart the tuned client. Review any Java mod prompts yourself. Only approve code you trust. The launcher uses a separate home directory, so approvals may be requested again.
+3. The tick alone starts no mods. Choose **Tuned menu**, open **Mods**, and enable ZombieBuddy, a compatible [Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) build if available, and any required dependencies. Apply the selection and restart the tuned client. Review any Java mod prompts yourself. Only approve code you trust. The launcher uses a separate home directory, so approvals may be requested again.
 4. Try a session before enabling more add-ons. If an update breaks loading, turn off the affected mods from **Tuned menu**, disable ZombieBuddy in **Settings** and check for a matching launcher release. An unsupported ZombieBuddy build stops that optional launch.
 
 On 42.22.2, Viewpoint may spend several minutes compiling shaders on a first visit, even after Lua finishes. Look for **Viewpoint: getting ready** in the game. The separate player folder keeps the shader cache across launches.
@@ -134,7 +167,15 @@ Use **Settings → Open folder** to find the data folder. Back up the player fol
 | 42.23.0 Steam files | `steam-42.23/player` |
 | 42.22.2 tuned | `player` |
 
-The first 42.23.0 launch carries over your RAM slider choice. Select your FPS and ZombieBuddy preferences again for this version. Switching to Steam files keeps the tuned preferences for your return. Each player folder starts with its own mod selection and can copy compatible game options on first use. Steam shares Workshop content. Normal game keeps its usual profile. [Restore keybinds and window layouts](docs/workshop.md#bring-over-keybinds-and-windows) if they are missing from an existing profile.
+### Bring over your settings
+
+A new YIA player folder starts with your settings from the normal game. If you used an older YIA, it asks once before the next launch. You can copy them again at any time with **Settings → Import settings**. Close the YIA game first.
+
+YIA copies your game options, key bindings, window layout, saved outfits and builds, mod options, and the settings of the server's own mods, such as windows, chat, wardrobe outfits and building favourites. It replaces the ones in YIA and keeps those in a `settings-before-…` folder. It only reads your normal `Zomboid` folder. Mod lists, saved logins, Java mod approvals and saves are never copied.
+
+### Which settings belong to which build
+
+The first 42.23.0 launch carries over your RAM slider choice. Select your FPS and ZombieBuddy preferences again for this version. Switching to Steam files keeps the tuned preferences for your return. Each player folder has its own mod selection. Steam shares Workshop content. Normal game keeps its usual profile.
 
 * **Workshop update** — Let Steam finish, then rejoin. Follow any update prompts inside the game. If the server is still on a different revision, check Discord before trying again.
 * **Launcher update** — Close the game and launcher. Keep your current release, then extract the new release into a new folder. Start the new executable and approve setup if its build inputs changed. Each recipe has its own client directory. A new build becomes active after verification succeeds.
@@ -144,7 +185,7 @@ The first 42.23.0 launch carries over your RAM slider choice. Select your FPS an
 
 ### If loading is slow
 
-**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.4/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.4/diagnostics/README.md) and review the output before sharing.
+**Using the regular Steam game?** [Download YIA Join Tools 3](https://github.com/sum117/years-in-autumn-launcher/releases/download/v0.2.5/YIA-Join-Tools-3.zip) and open `YIA-Join-Report.html` locally. It can recover timings from an existing `_DebugLog.txt` without another visit. An optional Windows PowerShell script can sample memory and disk activity during your next join. Both tools work offline and are separate from the launcher. [Read the instructions](https://github.com/sum117/years-in-autumn-launcher/blob/v0.2.5/diagnostics/README.md) and review the output before sharing.
 
 While the game loads, the launcher shows elapsed time from the launch request. After five seconds without a new progress update it also shows how long ago it saw one. A long gap can mean the game is still working, waiting for input or waiting on Steam. Check the game window for prompts.
 
@@ -212,7 +253,7 @@ python3 scripts/build.py --test
 python3 scripts/package.py --offline
 ```
 
-Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.4-windows-x64.zip -Algorithm SHA256` with the Windows entry.
+Packaging runs the host tests, vets both launch targets, builds x64 executables, checks the JAR contents and checks the two player archives and the optional Join Tools ZIP. Look in `dist/` for the downloads and `SHA256SUMS`. Use `sha256sum -c SHA256SUMS` with all three archives present. If you downloaded one file, compare its SHA-256 hash with the matching entry. On Windows, compare `Get-FileHash .\YIA-0.2.5-windows-x64.zip -Algorithm SHA256` with the Windows entry.
 
 Join Tools 3 is included in the release checksums. To build just the ZIP and checksum with Python, run `python3 scripts/package.py --diagnostics-only`. This step works offline.
 

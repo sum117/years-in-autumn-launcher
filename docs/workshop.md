@@ -1,6 +1,6 @@
 # Steam Workshop launcher
 
-**Steam Workshop** · [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64 (launcher `0.2.4`, Steam manifest `2650912511400798384`). The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
+**Steam Workshop** · [Years in Autumn Launcher (Workshop ID `3857735887`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) for Windows and native Linux x64. The [portable launcher](../README.md#optional-steam-shortcut) also remains available for split Steam libraries or sandboxed installs.
 
 1. [Register in Discord](https://discord.gg/hCEdeJwNzq) if you're new. Subscribe to the [launcher](https://steamcommunity.com/sharedfiles/filedetails/?id=3857735887) and the [YIA collection](https://steamcommunity.com/sharedfiles/filedetails/?id=3837825868). Wait for Steam to finish downloading.
 2. Run Project Zomboid 42.23.0 normally once. Leave `YIALauncher` and the server pack off in **Mods**. Close the game and keep Steam signed in. Allow 11 GB free on the drive with your user profile (usually C: on Windows).
@@ -23,7 +23,7 @@ The launch option runs Java code from the item with your user account. Steam can
 
 ## Joining on Build 42.23.0
 
-**Updating to 0.2.4** · Close the game and YIA. Keep your subscription and Launch Options. Wait for Steam to finish downloading. If setup stopped with **Wrong Steam application.**, choose **Set up and join** again. Leave the Steam files and Workshop cache alone. If 0.2.3 already worked, choose **Join YIA** as usual. Your YIA player folder stays in place.
+**Updating to 0.2.5** · Close the game and YIA. Keep your subscription and Launch Options. Wait for Steam to finish downloading. Choose **Set up and join** once more and allow 11 GB free. The tuned copy changed. Your YIA player folder stays in place. YIA asks once if you want to copy your keys, options and mod settings from the normal game.
 
 Leave **Game memory** on **Auto** to start. Choose **Set up and join** and review the download prompt. On later visits choose **Join YIA**. When the launcher says **Continue in the game**, switch to Project Zomboid (Alt+Tab on Windows).
 
@@ -48,15 +48,7 @@ If manual join also fails, try **Normal game** and connect to the same server. T
 
 ### Bring over keybinds and windows
 
-The tuned game has its own settings. If you've already arranged your windows or changed keys there, you can keep those settings. To restore any of your regular game settings, close the game first and back up the [active player folder](../README.md#profiles-updates-and-rollback).
-
-In **Settings → Open folder**, open `profile-42.23/player/Lua` for the tuned game. Copy only the files you want from `%USERPROFILE%\Zomboid\Lua` on Windows or `~/Zomboid/Lua` on Linux. Replacing a file discards the corresponding changes in the tuned game.
-
-* `keysB42.ini` holds Build 42 keybinds.
-* `layout.ini` holds game window positions and tabs by resolution.
-* `entityLayout.ini` holds crafting window layouts.
-
-Individual mods may keep their own settings. Leave account data, saves and mod lists alone.
+Choose **Settings → Import settings** in YIA. [What it copies](../README.md#bring-over-your-settings).
 
 ### If Play closes before YIA opens
 

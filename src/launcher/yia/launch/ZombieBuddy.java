@@ -36,6 +36,16 @@ final class ZombieBuddy {
         throw new IOException("Subscribe to ZombieBuddy "+VERSION+" in the Workshop, or disable it in Settings.");
     }
 
+    /** The loader only starts mods that the player also turned on in this profile's own mod list. */
+    static boolean enabled(Path profile) {
+        try {
+            return Files.readString(profile.resolve("player/mods/default.txt")).lines()
+                    .anyMatch(v -> v.strip().matches("mod\\s*=\\s*\\\\?ZombieBuddy,?"));
+        } catch (IOException missing) {
+            return false;
+        }
+    }
+
     static void append(List<String> args, Path game, Path data) throws IOException {
         append(args,game,data,GameBuild.LEGACY);
     }

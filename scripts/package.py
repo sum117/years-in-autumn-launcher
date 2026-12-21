@@ -21,7 +21,7 @@ DATE = (2026, 1, 1, 0, 0, 0)
 EPOCH = 1767225600
 APP = 'YearsInAutumn'
 FILES = (
-    'LICENSE', 'README.md', 'CREDITS.md', 'QUICKSTART.txt', 'docs/launcher.png', 'docs/settings.png', 'docs/verification.md',
+    'LICENSE', 'README.md', 'CREDITS.md', 'QUICKSTART.txt', 'docs/launcher.png', 'docs/settings.png', 'docs/verification.md', 'docs/workshop.md',
     'third-party/barlowcondensed-OFL.txt', 'third-party/jollylodger-OFL.txt'
 )
 ASSETS = {
@@ -32,9 +32,9 @@ ASSETS = {
 ASSETS.update('profiles/42.23.0/'+name for name in
               ('client.properties', 'packages.lock', 'reference.properties', 'loading.properties'))
 MANIFEST = 'META-INF/MANIFEST.MF'
-AGENT = {'Bridge', 'yia/PlainText', 'yia/LoadedLua', 'yia/JoinServer', 'yia/ModCompile', 'yia/ModFiles', 'yia/Pixels', 'yia/LoadingArt', 'yia/LuaSource', 'yia/ViewpointAudio', 'yia/ViewpointEvents', 'yia/WorkshopSource'}
+AGENT = {'Bridge', 'yia/PlainText', 'yia/TranslationMods', 'yia/LoadedLua', 'yia/JoinServer', 'yia/ModCompile', 'yia/ModFiles', 'yia/Pixels', 'yia/LoadingArt', 'yia/LuaSource', 'yia/ViewpointAudio', 'yia/ViewpointEvents', 'yia/WorkshopSource'}
 TOOL = {'Merge', 'Tune', 'FastJoin', 'Check'}
-UI = {'yia/launch/'+c for c in 'Fileset GameBuild GameFiles GameMemory GameProgress LoadingStats Preferences Install Main Packages Placement Profile Progress Reference Session Settings Theme Window ZombieBuddy'.split()}
+UI = {'yia/launch/'+c for c in 'Fileset GameBuild GameFiles GameMemory GameProgress LoadingStats Preferences Install Main Packages Placement PlayerSettings Profile Progress Reference Session Settings Theme Window ZombieBuddy'.split()}
 
 
 def require(condition, message):

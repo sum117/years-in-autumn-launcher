@@ -4,11 +4,12 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicSliderUI;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.*;
 import static yia.launch.Theme.*;
 
 final class Settings {
-    enum Action { SAVE, VERIFY, REPAIR, FOLDER, CANCEL }
+    enum Action { SAVE, VERIFY, REPAIR, IMPORT, FOLDER, CANCEL }
 
     private final JDialog dialog;
     private final GameBuild build;
@@ -64,7 +65,10 @@ final class Settings {
         range.add(memory,BorderLayout.CENTER);
         range.add(theme.label(label(memory.getMaximum()),17,ACCENT),BorderLayout.EAST);
         heap.add(range,BorderLayout.CENTER);
-        heap.add(hint,BorderLayout.SOUTH);
+        var below=panel(new BorderLayout(18,0));
+        below.add(hint,BorderLayout.WEST);
+        below.add(theme.link("Normal game memory",this::normalMemory),BorderLayout.EAST);
+        heap.add(below,BorderLayout.SOUTH);
         section.add(heap,BorderLayout.NORTH);
 
         cap=check(theme,"Uncap FPS in the game",values.unlimited());
@@ -90,9 +94,10 @@ final class Settings {
         mods.add(theme.link("Workshop",workshop),BorderLayout.EAST);
         if (build.buddy()) controls.add(mods);
         var help=panel(new GridLayout(0,1,0,1));
+        help.add(theme.label("Viewpoint needs two steps. Tick ZombieBuddy here and Save. Then open Tuned menu > Mods",17,MUTED));
+        help.add(theme.label("and turn on ZombieBuddy, Viewpoint and your add-ons. YIA remembers them.",17,MUTED));
         section.add(controls,BorderLayout.CENTER);
         if (build==GameBuild.LEGACY) {
-            help.add(theme.label("Open Mods in the tuned menu to enable Viewpoint and add-ons.",17,MUTED));
             help.add(theme.label("Only approve Java mods you trust. They run with your account’s permissions.",17,MUTED));
         } else {
             help.add(theme.label("Only approve trusted Java mods that support your game version.",17,MUTED));
@@ -119,6 +124,8 @@ final class Settings {
             tools.add(theme.link("Repair",()->finish(Action.REPAIR)));
             tools.add(Box.createHorizontalStrut(18));
         }
+        tools.add(theme.link("Import settings",()->finish(Action.IMPORT)));
+        tools.add(Box.createHorizontalStrut(18));
         tools.add(theme.link("Open folder",()->finish(Action.FOLDER)));
         var left=panel(new GridBagLayout());
         left.add(tools);
@@ -147,6 +154,22 @@ final class Settings {
         hint.setText(choice.limit()<GameMemory.TARGET ? "Below YIA’s 6 GiB minimum. Joining may stall or fail." :
                 !plain.isSelected() && choice.fixed() ? "The 8 GiB profile reserves its full heap at launch." :
                 "YIA needs 6 GiB. Leave room for your system and graphics.");
+    }
+
+    private void normalMemory() {
+        String line=GameMemory.choose(ram,memory.getValue()*GameMemory.STEP).launchOption();
+        var text=message("A game update or Steam’s file check puts the normal game back to 3 GB. This line in "+
+                "Steam’s Launch Options stays.\n\n"+line+"\n\nIn Steam, right-click Project Zomboid, then Properties > "+
+                "General > Launch Options.\n\n"+
+                "• Box empty: paste the line.\n"+
+                "• Box has %command%: paste it right after %command%.\n"+
+                "• Box already has --: type only "+line.substring(0,line.length()-3)+" just before those dashes.\n"+
+                "• Anything else: paste the line in front of it.\n\n"+
+                "Keep the two dashes at the end. The game ignores the line without them, and does not start with two "+
+                "sets of dashes. YIA changes nothing in Steam.");
+        if (JOptionPane.showOptionDialog(dialog,text,"Memory for the normal game",JOptionPane.DEFAULT_OPTION,
+                JOptionPane.PLAIN_MESSAGE,null,new Object[]{"Copy line","Close"},"Copy line")==0)
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(line),null);
     }
 
     private static String label(int value) {

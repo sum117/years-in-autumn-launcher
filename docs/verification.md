@@ -2,6 +2,14 @@
 
 We report the two game builds separately. The local tests used Linux x64, a Ryzen 9 9950X3D, 64 GB of RAM, an RTX 5070 Ti and NVMe storage. Steam downloads, network conditions and a different PC can change the results.
 
+## Checks for 0.2.5
+
+**Server file check.** We ran a full offline setup on Linux from the installed 42.23.0 game. All reference files and generated classes matched their pinned hashes, and all four agent and settings checks passed. In an earlier check of the same patched class on the real 42.23 file loader, an add-on without `media` files no longer brought ZombieBuddy into a join. We have not repeated the kick and the fix against a live server.
+
+**Settings.** Tests cover a new folder, an older folder, a second import, unreadable, empty and linked files, and a YIA folder linked to the normal one. They compare the normal `Zomboid` folder before and after. We opened the launcher in a virtual Linux display and used the import, the one-time question and the memory window. We have not looked at the result inside the running game or on Windows.
+
+**Memory for the normal game.** We ran the 42.23 Linux `ProjectZomboid64` with stand-ins for Steam and the game. It read `ProjectZomboid64.json` and gave Java 3072 MB. A bare `-Xmx8g` changed nothing. `-Xmx5g --` gave 5120 MB. A second set of dashes stopped it from starting. The launcher also prefers a file named `ProjectZomboid64.site.json`. YIA does not write one, because it has to be a complete copy and would go stale when an update changes the original. We have not run the Windows launcher.
+
 ## Returning to a crowd on 42.23.0
 
 These observations used the 0.2.0 preview on Linux, a local NoSteam server with 299 modules and Community 0.8.10.16. The observer used the tuned client. The guest used the stock game. Version 0.2.1 adds connection reporting outside the game. These checks do not cover native Windows or live Steam multiplayer.

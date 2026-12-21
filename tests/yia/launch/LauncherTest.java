@@ -47,7 +47,7 @@ public final class LauncherTest {
             reportQueue();
             statistics(root);
             preferences(root);
-            controls(root.resolve("controls"));
+            settings(root.resolve("settings"));
             memory(root);
             buddy(root);
             var theme = new Theme();
@@ -900,6 +900,8 @@ public final class LauncherTest {
             assert GameMemory.choose(ram,0).limit()<=6144;
         }
         assert GameMemory.choose(32L<<30,12288).label().equals("12 GiB");
+        assert GameMemory.choose(16L<<30,0).launchOption().equals("-Xmx6g --");
+        assert new GameMemory(6656,false).launchOption().equals("-Xmx6656m --");
         assert GameMemory.choose(32L<<30,8192).equals(GameMemory.REFERENCE);
         assert GameMemory.choose(16L<<30,12288).limit()==8192;
         assert GameMemory.read("-512")==0 && GameMemory.read("3141")==0 && GameMemory.read("12288")==12288;
@@ -923,46 +925,80 @@ public final class LauncherTest {
         }
     }
 
-    private static void controls(Path root) throws Exception {
-        Path source = Files.createDirectories(root.resolve("Zomboid/Lua"));
-        Path keys = Files.writeString(source.resolve("keysB42.ini"), "VERSION=2\r\nForward=key:17\r\n");
-        Path tabs = Files.writeString(source.resolve("layout.ini"), "[1920x1080]\ncharinfowindow current=health\n");
-        Path windows = Files.writeString(source.resolve("entityLayout.ini"), "player:0\nwindowKey:HandcraftWindow\n");
-        Files.writeString(source.resolve("ModOptions.ini"), "private");
-        Files.writeString(source.resolve("other.lua"), "return 1");
+    private static Map<String,String> contents(Path dir) throws Exception {
+        var found = new TreeMap<String,String>();
+        if (!Files.exists(dir)) return found;
+        try (var files = Files.walk(dir)) {
+            for (Path file : files.filter(Files::isRegularFile).toList())
+                found.put(key(dir.relativize(file)), Files.readString(file) + Files.getLastModifiedTime(file));
+        }
+        return found;
+    }
+
+    private static void settings(Path root) throws Exception {
+        Path normal = PlayerSettings.normal(root);
+        Path lua = Files.createDirectories(normal.resolve("Lua"));
+        var mine = Map.of("options.ini", "version=8\nwidth=1440\n", "Lua/keysB42.ini", "VERSION=2\r\nForward=key:17\r\n",
+                "Lua/layout.ini", "[1920x1080]\n", "Lua/ModOptions.ini", "tickbox|SWFancyLanterns|beltSlots|true\r\n",
+                "Lua/NeatUI/settings.ini", "scale=2", "Lua/YIAUI_windows_Years_In_Autumn_Test.ini", "x=1");
+        Files.createDirectories(lua.resolve("NeatUI"));
+        for (var entry : mine.entrySet()) Files.writeString(normal.resolve(entry.getKey()), entry.getValue());
+        for (String left : List.of("Lua/ServerListSteam.txt", "Lua/pz_modlist_settings.cfg", "Lua/other.lua", "mods/default.txt", "db/servers.db")) {
+            Files.createDirectories(normal.resolve(left).getParent());
+            Files.writeString(normal.resolve(left), "stays");
+        }
+        var before = contents(normal);
+
         for (var build : List.of(GameBuild.CURRENT, GameBuild.STEAM)) {
             Path profile = build.profile(root);
-            Path target = profile.resolve("player/Lua");
+            Path player = profile.resolve("player");
+            assert !PlayerSettings.offer(normal, profile);
             Profile.preferences(profile, root, build.tuned());
-            try (var files = Files.list(target)) {
-                assert files.count() == 3;
-            }
-            for (Path file : List.of(keys, tabs, windows)) {
-                assert Files.mismatch(file, target.resolve(file.getFileName())) == -1;
-            }
-            Files.writeString(target.resolve("keysB42.ini"), "my bindings");
-            Files.delete(target.resolve("layout.ini"));
-            Profile.preferences(profile, root, build.tuned());
-            assert Files.readString(target.resolve("keysB42.ini")).equals("my bindings");
-            assert !Files.exists(target.resolve("layout.ini"));
-            assert Files.readString(keys).contains("key:17");
-        }
-        Path existing = root.resolve("existing");
-        Files.createDirectories(existing.resolve("player"));
-        Profile.preferences(existing, root);
-        assert Files.notExists(existing.resolve("player/Lua"));
+            assert !PlayerSettings.offer(normal, profile);
+            var copied = contents(player);
+            copied.remove("pzopt/framecap.ini");
+            assert copied.keySet().equals(new TreeSet<>(mine.keySet())) : copied.keySet();
+            for (var entry : mine.entrySet()) assert Files.readString(player.resolve(entry.getKey())).equals(entry.getValue());
 
-        Files.write(keys, new byte[1_048_576]);
-        Files.writeString(tabs, "");
-        if (!Profile.WINDOWS) {
-            Files.delete(windows);
-            Files.createSymbolicLink(windows, source.resolve("ModOptions.ini"));
+            Files.writeString(player.resolve("Lua/keysB42.ini"), "my bindings");
+            Files.delete(player.resolve("Lua/layout.ini"));
+            Profile.preferences(profile, root, build.tuned());
+            assert Files.readString(player.resolve("Lua/keysB42.ini")).equals("my bindings");
+            assert !Files.exists(player.resolve("Lua/layout.ini"));
+
+            var again = PlayerSettings.copy(normal, profile);
+            assert again.files() == 2 && again.replaced().startsWith(profile);
+            assert Files.readString(again.replaced().resolve("Lua/keysB42.ini")).equals("my bindings");
+            assert Files.readString(player.resolve("Lua/keysB42.ini")).contains("key:17");
+            assert PlayerSettings.copy(normal, profile).equals(new PlayerSettings.Result(0, null));
         }
-        Path invalid = root.resolve("invalid");
-        Profile.preferences(invalid, root);
-        assert Files.notExists(invalid.resolve("player/Lua/keysB42.ini"));
-        assert Files.notExists(invalid.resolve("player/Lua/layout.ini"));
-        if (!Profile.WINDOWS) assert Files.notExists(invalid.resolve("player/Lua/entityLayout.ini"));
+
+        Path older = root.resolve("older");
+        Files.createDirectories(older.resolve("player"));
+        Profile.preferences(older, root);
+        assert Files.notExists(older.resolve("player/Lua")) && PlayerSettings.offer(normal, older);
+        assert !PlayerSettings.offer(root.resolve("no game"), older);
+        PlayerSettings.answered(older);
+        assert !PlayerSettings.offer(normal, older);
+        assert contents(normal).equals(before);
+
+        if (!Profile.WINDOWS) {
+            Path linked = root.resolve("linked");
+            Files.createDirectories(linked);
+            Files.createSymbolicLink(linked.resolve("player"), normal);
+            rejected(() -> PlayerSettings.copy(normal, linked));
+            assert contents(normal).equals(before);
+            Files.createSymbolicLink(lua.resolve("entityLayout.ini"), lua.resolve("other.lua"));
+        }
+        Files.write(lua.resolve("keysB42.ini"), new byte[1_048_576]);
+        Files.writeString(lua.resolve("layout.ini"), "");
+        Files.writeString(normal.resolve("options.ini"), "version=7\n");
+        Path partial = root.resolve("partial");
+        Profile.preferences(partial, root);
+        var kept = contents(partial.resolve("player")).keySet();
+        for (String bad : List.of("Lua/keysB42.ini", "Lua/layout.ini", "Lua/entityLayout.ini", "options.ini"))
+            assert !kept.contains(bad);
+        assert kept.contains("Lua/ModOptions.ini");
     }
 
     private static void preferences(Path root) throws Exception {
@@ -976,6 +1012,11 @@ public final class LauncherTest {
         Path menu=profile.resolve("player/mods");
         assert !Files.exists(menu.resolve("default.txt"));
         Files.createDirectories(menu);
+        assert !ZombieBuddy.enabled(profile);
+        for (String name : List.of("ZombieBuddy", "\\ZombieBuddy")) {
+            Files.writeString(menu.resolve("default.txt"),"VERSION = 1,\nmods\n{\n    mod = "+name+",\n}\n");
+            assert ZombieBuddy.enabled(profile);
+        }
         String clientPreset="VERSION = 1,\nmods\n{\n    mod = LocalCamera,\n}\n";
         Files.writeString(menu.resolve("default.txt"),clientPreset);
         Path copy = profile.resolve("player/options.ini");
@@ -983,7 +1024,7 @@ public final class LauncherTest {
         Files.writeString(copy, "version=8\nwidth=1920\n");
         Profile.preferences(profile, root);
         assert Files.readString(oldMods).equals(oldPreset);
-        assert Files.readString(menu.resolve("default.txt")).equals(clientPreset);
+        assert Files.readString(menu.resolve("default.txt")).equals(clientPreset) && !ZombieBuddy.enabled(profile);
         assert Files.readString(copy).contains("1920") && Files.readString(old).contains("1440");
         assert Files.readString(profile.resolve("player/pzopt/framecap.ini")).contains("gameFps=0");
     }

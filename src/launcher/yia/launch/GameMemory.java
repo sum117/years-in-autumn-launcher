@@ -51,6 +51,11 @@ public record GameMemory(int limit, boolean fixed) {
         return (limit/1024) + (limit % 1024 == 0 ? "" : ".5") + " GiB";
     }
 
+    /** For Steam's Launch Options. The game's own launcher hands Java only what stands before the two dashes. */
+    String launchOption() {
+        return "-Xmx" + (limit % 1024 == 0 ? limit/1024 + "g" : limit + "m") + " --";
+    }
+
     private static void change(List<String> args, String old, String next) throws IOException {
         int i = args.indexOf(old);
         require(i >= 0 && i == args.lastIndexOf(old), "The reference memory options changed.");

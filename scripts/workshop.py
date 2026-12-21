@@ -14,7 +14,7 @@ from package import DATE, MANIFEST, ROOT, VERSION, check_jar, require
 MOD = 'YIALauncher'
 BASE = 'Contents/mods/' + MOD + '/'
 # Same extracted JAR in both reviewed portable downloads. Update with the release.
-RELEASE = {'0.2.4': '522102429e0c11d91af9a2c9b6fb4061e8c877cd9c71382e26d7a5df6abffc3e'}
+RELEASE = {'0.2.5': '67bc81927873762829faf1a5a4f0103ac4111ee8ebea17caa4d795b60ed24c37'}
 SOURCE = 'https://github.com/sum117/years-in-autumn-launcher'
 
 

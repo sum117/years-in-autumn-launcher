@@ -105,6 +105,18 @@ final class Theme {
         };
     }
 
+    /** Text for a dialog. The size is set first, because wrapped text measures its height from its width. */
+    static JTextArea message(String text) {
+        var area = new JTextArea(text);
+        area.setWrapStyleWord(true);
+        area.setLineWrap(true);
+        area.setEditable(false);
+        area.setOpaque(false);
+        area.setSize(500, Short.MAX_VALUE);
+        area.setPreferredSize(new Dimension(500, area.getPreferredSize().height));
+        return area;
+    }
+
     static JPanel panel(LayoutManager layout) {
         JPanel p = new JPanel(layout);
         p.setBackground(INK);
